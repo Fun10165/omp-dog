@@ -126,8 +126,6 @@ omp-dog host --project . --model <m>          # 起一个会话,并在会话里�
 | goal `needs_human` | 判据执行器诚实说判不了 | 转达理由;要更精确就改 goal 后重新 create |
 | goal `blocked` | 依赖项未完成 | 看 `dependsOn` |
 
-`RootTerminalState` 还声明了 `infeasible`,但当前引擎不会产生这个值。
-
 每个 agentic 目标的判决里带 `verifier.sessionFile`(验证会话的转写路径):要复盘「它凭什么这么判」,
 读那份转写。
 

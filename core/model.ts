@@ -211,7 +211,7 @@ export interface GoalResult {
 	readonly inheritedFrom?: string;
 }
 
-export type RootTerminalState = "success" | "partial_success" | "failure" | "infeasible" | "needs_replan" | "cancelled";
+export type RootTerminalState = "success" | "partial_success" | "failure" | "needs_replan" | "cancelled";
 
 export interface CompiledGraph {
 	readonly input: DogGraphInput;

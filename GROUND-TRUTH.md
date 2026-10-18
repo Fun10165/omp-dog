@@ -137,6 +137,7 @@ ompsess find "OMP|非插件|rpc|整体断言" <session> --max-chars 220
 | 2026-10-18 | 根规则 | 只强制 `hard` | `create` 强制根为 `composite` 且 `hard` | `[U:01a14255/2026-10-18 09:39]`；提交 `6351a77` |
 | 2026-10-18 | 分支判据 | 只写在 skill / README | `create` 拒绝全程序化的组合子树 | `[U:01a14255/2026-10-18 09:39]`；提交 `6351a77` |
 | 2026-10-18 | `completion` 文案 | “按画布上下顺序推导” | “子节点集合 → `all(ref …)`；顺序只决定数组写法” | 提交 `a3b1676`；`studio/dogflow.ts` |
+| 2026-10-18 | 根终态 | 类型声明 `infeasible`，没有产生路径 | 删除 `infeasible` | 2026-10-18 确认；`core/model.ts` |
 
 ## 4. 用户原话（按主题）
 
@@ -387,7 +388,7 @@ ompsess find "OMP|非插件|rpc|整体断言" <session> --max-chars 220
 > - 判定锚点 = **对象捕获 hash + 判据身份(脚本名+脚本文件自身 hash / instruction 全文 hash)**。
 > - 双匹配且 prior 同契约 → `inherited`;否则重验。
 
-注意：v0.9 定稿把根终态写成 6 个，其中 `infeasible` 在当前实现里没有产生路径；见 §7。
+注意：v0.9 定稿列了 `infeasible`；2026-10-18 用户确认删除，当前 `RootTerminalState` 不再包含它。
 
 ### 5.5 OMP 迁移的五项已确认决策（历史）
 
@@ -443,7 +444,7 @@ ompsess find "OMP|非插件|rpc|整体断言" <session> --max-chars 220
 ### 6.5 状态与继承
 
 - 目标状态：`success` / `failure` / `needs_human` / `pending` / `running` / `cancelled` / `invalidated` / `partial` / `inherited` / `blocked`。
-- 根终态：`success` / `partial_success` / `failure` / `needs_replan` / `cancelled`；`infeasible` 只在类型里声明，当前没有产生路径。
+- 根终态：`success` / `partial_success` / `failure` / `needs_replan` / `cancelled`；`infeasible` 已于 2026-10-18 删除。
 - 继承锚点：`sha256({对象摘要, 判据身份})`；判据身份是脚本内容哈希，或 `goal` 文本 + 图背景摘要。对象、`goal`、背景任一变化都会重判。
 
 ### 6.6 Studio
@@ -460,16 +461,18 @@ ompsess find "OMP|非插件|rpc|整体断言" <session> --max-chars 220
 - `bun run smoke`：全程序化图被拒绝、agentic 判据、继承、证伪、目录目标、git 目标；共四个模型回合。
 - 示例图：`examples/article-quality.graph.json`、`paper-excellence.graph.json`、`do-dog-genesis.graph.json` 在当前规则下都能通过解析。
 
-## 7. 冲突、待确认、非 ground truth
+## 7. 已确认决定、实现位置、非 ground truth
 
-### 7.1 待确认
+### 7.1 2026-10-18 已确认的决定
 
-| 主题 | 冲突或含义 | 当前实现 | 需要你确认 |
-|---|---|---|---|
-| `infeasible` 根终态 | 旧 `SPEC.md` 的定义是“the declared conditions cannot be met under available artifacts or capabilities”；当前代码类型里有，但没有产生路径 | 不会产生 | 删除这个类型成员，还是保留为预留值？ |
-| git 冻结 | 你建议“用omp的wt CoW复制来搞”；最终实现用 `git archive` 物化 commit | `git archive`；使用位置见下 | 这个实现选择是否符合你的意图？ |
+| 主题 | 决定 | 依据 |
+|---|---|---|
+| composite 整体断言 | 可选，但鼓励最好写 | 2026-10-18 确认；skill 与 README 已写成“可选，建议写” |
+| 非根 `soft` | 只告警，不改变组合结果 | 2026-10-18 确认 |
+| `infeasible` 根终态 | 删除；当前 `RootTerminalState` 不再包含它 | 2026-10-18 确认；`core/model.ts` 已删除 |
+| git 目标 | 保留 `git archive` 物化 commit | 2026-10-18 确认 |
 
-git 目标当前的使用位置：
+### 7.2 git 目标使用位置
 
 - 图协议：`core/model.ts` 的 `TargetSpec`、`core/graph.ts` 的解析；
 - 捕获：`core/storage.ts` 的 `captureGitTarget`，用 `git archive` 物化 commit，记录 `form:"git"`、`git:<commit>[:<path>]` 和 `{ref, commit, path}`；
@@ -481,22 +484,20 @@ git 目标当前的使用位置：
 
 `omp wt CoW` 在当前实现里没有被使用。
 
-### 7.2 已解决的口径冲突
+### 7.3 已解决的口径冲突
 
-- **composite 整体断言**：2026-10-18 用户确认：可选，但鼓励最好写。当前实现按可选，skill 和 README 已写成“可选，建议写”。
-- **非根 `soft`**：2026-10-18 用户确认：只告警可以。当前实现按只告警，不改变组合结果。
 - **`dependsOn`**：旧实现把依赖当成成功门禁，并留下 `blocked` 无法释放的状态；v1.2.0 改成完成门禁（任意终态），等待方可重查。当前 README 写“scheduling gate, nothing more”。
 - **`completion` 推导**：旧 skill / README 写“按画布上下顺序推导”；实际实现是子节点集合 → `all(ref …)`，顺序只影响数组写法。当前文档已按实现改正。
 - **`missing` 状态**：旧 README 写“解析不到的 git ref 结算为 missing”；实际是捕获对象 `exists:false` + 摘要前缀 `missing:`，目标由判据结算。
 - **`find` 工具**：你明确说 `find` 很花钱并已关闭；当前默认工具面是 `read,grep,glob`，需要时用 `OMP_DOG_VERIFIER_TOOLS` 选入。
 - **OMP 形态**：2026-09-17 的插件方案已被 2026-09-29 的“非插件 CLI + RPC 宿主”取代；`omp-port-plan.md` 的插件部分只作历史记录。
 
-### 7.3 非 ground truth
+### 7.4 非 ground truth
 
 - 助手的解释、旧 skill 的措辞、旧 README 的转述；
 - 2026-10-18 会话里助手对 `completion` 的解释（用户已明确否定其表达方式）；
 - `dog-v02-agentic-ci` 旧技能（已归档，工具名和流程属于 DSH 时代）；
-- `infeasible`、`find` 默认值、`soft` 告警等实现细节，除非在上面的用户原话或批准设计里出现过；
+- `find` 默认值、`soft` 告警等实现细节，除非在上面的用户原话或批准设计里出现过；
 - `ground-truth/omp-port-plan.md` 中已被 2026-09-29 重构取代的插件形态。
 
 ## 8. 维护规则
