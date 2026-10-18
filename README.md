@@ -174,7 +174,7 @@ the session's own; the engine binds it to the bytes and the goal it was issued f
   the parser ignores it rather than folding it into the compiled graph.
 
 The full language and operational rules ship as a skill:
-[`skills/dog-acceptance-gates/SKILL.md`](skills/dog-acceptance-gates/SKILL.md). OMP does not
+[`skills/omp-dog-skill/SKILL.md`](skills/omp-dog-skill/SKILL.md). OMP does not
 discover skills inside arbitrary repositories; install it where the session can see it (a
 managed skill, `~/.omp/agent/skills/<name>/SKILL.md`, or `.omp/skills/<name>/SKILL.md` in
 the project).

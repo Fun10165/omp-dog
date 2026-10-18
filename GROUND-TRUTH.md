@@ -408,7 +408,7 @@ ompsess find "OMP|非插件|rpc|整体断言" <session> --max-chars 220
 
 **最终版的组成**：v0.9 的图与判据语义（§5），加上 2026-09-29 的非插件 CLI + RPC 形态（§5.5 的取代说明），加上 2026-10-18 的根节点与分支判据强制（§3），再加上当前 `omp-dog` 实现（本节）。
 
-这一节是**实现事实**，不是用户原话。核对位置：`README.md`、`skills/dog-acceptance-gates/SKILL.md`、`core/`、`omp/`、`studio/`、`test/`。
+这一节是**实现事实**，不是用户原话。核对位置：`README.md`、`skills/omp-dog-skill/SKILL.md`、`core/`、`omp/`、`studio/`、`test/`。
 
 ### 6.1 入口与形态
 
@@ -443,7 +443,7 @@ ompsess find "OMP|非插件|rpc|整体断言" <session> --max-chars 220
 
 ### 6.5 状态与继承
 
-- 目标状态：`success` / `failure` / `needs_human` / `pending` / `running` / `cancelled` / `invalidated` / `partial` / `inherited` / `blocked`。
+- 目标状态：`success` / `failure` / `needs_human` / `pending` / `running` / `cancelled` / `invalidated` / `partial` / `inherited` / `blocked`。其中 `invalidated` 在类型与调度判定里存在，当前实现没有产生路径。
 - 根终态：`success` / `partial_success` / `failure` / `needs_replan` / `cancelled`；`infeasible` 已于 2026-10-18 删除。
 - 继承锚点：`sha256({对象摘要, 判据身份})`；判据身份是脚本内容哈希，或 `goal` 文本 + 图背景摘要。对象、`goal`、背景任一变化都会重判。
 

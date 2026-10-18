@@ -2,7 +2,7 @@
 
 This directory preserves the material behind [GROUND-TRUTH.md](../GROUND-TRUTH.md).
 Everything here is a historical source, not an executable contract. The current
-implementation contract lives in `../README.md`, `../skills/dog-acceptance-gates/SKILL.md`,
+implementation contract lives in `../README.md`, `../skills/omp-dog-skill/SKILL.md`,
 and the code under `../core`, `../omp`, `../studio`.
 
 ## Files
