@@ -140,6 +140,7 @@ ompsess find "OMP|非插件|rpc|整体断言" <session> --max-chars 220
 | 2026-10-18 | 抽象层 | 写图时混杂总结、归纳、分类 | 抽象层是写图主干；抽象不等于总结、归纳、分类；抽象层用于穷尽边界条件与第一性原理创作 | `[U:01a14e66/2026-10-18]` |
 | 2026-10-18 | 元图自检 | authoring 流程没有写元图步骤 | 写完后用 `do-dog-genesis` 跑一遍，读判词，再和用户确认 | `[U:01a14e66/2026-10-18]` |
 | 2026-10-18 | 图版本管理 | 图只存在工作区或聊天记录 | 每张图用 git 管理；`vN` 提交完整版本、分支保存备选分解、tag 标记接受版本；原版可找回 | `[U:01a14e66/2026-10-18]` |
+| 2026-10-18 | 迭代纪律 | 图版本管理只写了 git 形式 | 沿用 agile learning：一版一个缺口、当前版本完整、缺口分三类且内在矛盾优先、提交用 `vN` 约定 | `[U:01a14e66/2026-10-18]` |
 | 2026-10-18 | 分支判据 | 只写在 skill / README | `create` 拒绝全程序化的组合子树 | `[U:01a14255/2026-10-18 09:39]`；提交 `6351a77` |
 | 2026-10-18 | `completion` 文案 | “按画布上下顺序推导” | “子节点集合 → `all(ref …)`；顺序只决定数组写法” | 提交 `a3b1676`；`studio/dogflow.ts` |
 | 2026-10-18 | 根终态 | 类型声明 `infeasible`，没有产生路径 | 删除 `infeasible` | 2026-10-18 确认；`core/model.ts` |
@@ -207,6 +208,10 @@ ompsess find "OMP|非插件|rpc|整体断言" <session> --max-chars 220
 > —— `[U:01a14e66/2026-10-18，承接“把元图自检写成 authoring 的最终步骤”的提议]`
 
 > 另外每个图都用git管理，可以参考我agile learning那种迭代思想，方便查看各种branch和演化过程，同时防止被乱改之后找不回原版了
+>
+> —— `[U:01a14e66/2026-10-18]`
+
+> agile learning的skills也读一下
 >
 > —— `[U:01a14e66/2026-10-18]`
 
@@ -499,6 +504,7 @@ ompsess find "OMP|非插件|rpc|整体断言" <session> --max-chars 220
 | 抽象层 | 写图先立抽象层；抽象不等于总结、归纳、分类；每一层只回答一个问题 | 2026-10-18 确认；dog-graph-authoring 与 omp-dog-skill 已更新 |
 | 元图自检 | 写完图后用 `do-dog-genesis` 跑一遍，读判词，再和用户确认 | 2026-10-18 确认；dog-graph-authoring 与 omp-dog-skill 已更新 |
 | 图版本管理 | 每张图用 git 管理；`vN` 提交完整版本、分支保存备选分解、tag 标记接受版本 | 2026-10-18 确认；dog-graph-authoring 与 omp-dog-skill 已更新 |
+| 迭代纪律 | 沿用 agile learning：一版一个缺口；当前图完整；缺口分内在矛盾、未 spec 清楚、扩展需求，内在矛盾优先；提交用 `vN` 约定 | 2026-10-18 确认；dog-graph-authoring 与 omp-dog-skill 已更新 |
 | `infeasible` 根终态 | 删除；当前 `RootTerminalState` 不再包含它 | 2026-10-18 确认；`core/model.ts` 已删除 |
 | git 目标 | 保留 `git archive` 物化 commit | 2026-10-18 确认 |
 
@@ -544,6 +550,7 @@ ompsess find "OMP|非插件|rpc|整体断言" <session> --max-chars 220
 10. **写图先立抽象层。** 抽象不等于总结、归纳、分类；出现混杂、重叠、无法穷尽时，回到抽象层。
 11. **写完图后用元图自检。** 准备 `generated-dog.graph.json`、`general.md`、`specific.md`，运行 `do-dog-genesis`，读判词后再和用户确认。
 12. **每张图用 git 管理。** 按 `vN: <动机> → <机制>` 提交完整版本；分支保存备选分解；tag 标记接受版本；原版要能随时找回。
+13. **按敏捷学习迭代。** 一版只回答一个缺口；当前图完整；缺口清单分内在矛盾、未 spec 清楚、扩展需求，内在矛盾优先。
 
 ## 9. 复现与验证
 
