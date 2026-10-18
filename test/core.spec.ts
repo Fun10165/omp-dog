@@ -35,6 +35,11 @@ function perGoal(failing: readonly string[], otherwise: "pass" | "fail" = "pass"
 	});
 }
 
+/** A graph needs at least one agentic judgment in every branch; this leaf provides it. */
+function agenticLeaf(title = "judge") {
+	return leafNode({ title, verifier: { mode: "agentic", goal: `${title}: judge the artifact against its goal` } });
+}
+
 afterEach(async () => {
 	await Promise.all(roots.splice(0).map((path) => rm(path, { recursive: true, force: true })));
 });
@@ -44,7 +49,7 @@ describe("engine", () => {
 		const root = await fixtureRoot();
 		const { engine } = await makeFixture(root);
 		const compiled = await engine.create(
-			graph({ root: compositeNode({ op: "all", items: [{ op: "ref", id: "leaf" }] }), leaf: leafNode() }, [
+			graph({ root: compositeNode({ op: "all", items: [{ op: "ref", id: "leaf" }] }), leaf: agenticLeaf("leaf") }, [
 				{ parent: "root", child: "leaf", required: true, failure: "fatal" },
 			]),
 			{ captureBaseDir: root },
@@ -72,6 +77,50 @@ describe("engine", () => {
 		expect(report.errors.join("\n")).toContain("self-dependency");
 		expect(report.errors.join("\n")).toContain("unknown node");
 		await expect(engine.create(broken)).rejects.toBeInstanceOf(DogValidationError);
+	});
+
+	it("rejects a leaf root", async () => {
+		const root = await fixtureRoot();
+		const { engine } = await makeFixture(root);
+		const graphWithLeafRoot = graph({ root: agenticLeaf("root") }, []);
+		expect(engine.validate(graphWithLeafRoot).errors.join("\n")).toContain("root goal must be a composite");
+		await expect(engine.create(graphWithLeafRoot, { captureBaseDir: root })).rejects.toBeInstanceOf(DogValidationError);
+	});
+
+	it("rejects a composite branch with no agentic judgment", async () => {
+		const root = await fixtureRoot();
+		const { engine } = await makeFixture(root);
+		const mechanical = graph(
+			{
+				root: compositeNode({ op: "all", items: [{ op: "ref", id: "mechanical" }] }),
+				mechanical: leafNode(),
+			},
+			[{ parent: "root", child: "mechanical", required: true, failure: "fatal" }],
+			"mechanical",
+		);
+		expect(engine.validate(mechanical).errors.join("\n")).toContain("entirely programmatic");
+		await expect(engine.create(mechanical, { captureBaseDir: root })).rejects.toBeInstanceOf(DogValidationError);
+	});
+
+	it("accepts an agentic judgment nested below a mechanical intermediate node", async () => {
+		const root = await fixtureRoot();
+		const { engine } = await makeFixture(root);
+		const compiled = await engine.create(
+			graph(
+				{
+					root: compositeNode({ op: "all", items: [{ op: "ref", id: "middle" }] }),
+					middle: compositeNode({ op: "all", items: [{ op: "ref", id: "judge" }] }, { title: "middle" }),
+					judge: agenticLeaf(),
+				},
+				[
+					{ parent: "root", child: "middle", required: true, failure: "fatal" },
+					{ parent: "middle", child: "judge", required: true, failure: "fatal" },
+				],
+				"nested-agentic",
+			),
+			{ captureBaseDir: root },
+		);
+		expect(compiled.acceptancePlans.judge?.input?.exists).toBe(true);
 	});
 
 	it("packages a directory target and hands the unpacked tree to the verifier", async () => {
@@ -102,8 +151,21 @@ describe("engine", () => {
 		const failing = await makeFixture(root, { programmatic: perGoal([], "fail") });
 		const failingGraph = await failing.engine.create(
 			graph(
-				{ root: compositeNode({ op: "all", items: [{ op: "ref", id: "leaf" }] }), leaf: leafNode() },
-				[{ parent: "root", child: "leaf", required: true, failure: "fatal" }],
+				{
+					root: compositeNode({
+						op: "all",
+						items: [
+							{ op: "ref", id: "leaf" },
+							{ op: "ref", id: "judge" },
+						],
+					}),
+					leaf: leafNode(),
+					judge: agenticLeaf(),
+				},
+				[
+					{ parent: "root", child: "leaf", required: true, failure: "fatal" },
+					{ parent: "root", child: "judge", required: true, failure: "fatal" },
+				],
 				"failing",
 			),
 			{ captureBaseDir: root },
@@ -116,8 +178,21 @@ describe("engine", () => {
 		const inconclusive = await makeFixture(root, { programmatic: perGoal([], "pass") });
 		const inconclusiveGraph = await inconclusive.engine.create(
 			graph(
-				{ root: compositeNode({ op: "all", items: [{ op: "ref", id: "leaf" }] }), leaf: leafNode() },
-				[{ parent: "root", child: "leaf", required: true, failure: "fatal" }],
+				{
+					root: compositeNode({
+						op: "all",
+						items: [
+							{ op: "ref", id: "leaf" },
+							{ op: "ref", id: "judge" },
+						],
+					}),
+					leaf: leafNode(),
+					judge: agenticLeaf(),
+				},
+				[
+					{ parent: "root", child: "leaf", required: true, failure: "fatal" },
+					{ parent: "root", child: "judge", required: true, failure: "fatal" },
+				],
 				"inconclusive-demo",
 			),
 			{ captureBaseDir: root },
@@ -133,8 +208,21 @@ describe("engine", () => {
 		});
 		const compiled = await fixture.engine.create(
 			graph(
-				{ root: compositeNode({ op: "all", items: [{ op: "ref", id: "leaf" }] }), leaf: leafNode() },
-				[{ parent: "root", child: "leaf", required: true, failure: "fatal" }],
+				{
+					root: compositeNode({
+						op: "all",
+						items: [
+							{ op: "ref", id: "leaf" },
+							{ op: "ref", id: "judge" },
+						],
+					}),
+					leaf: leafNode(),
+					judge: agenticLeaf(),
+				},
+				[
+					{ parent: "root", child: "leaf", required: true, failure: "fatal" },
+					{ parent: "root", child: "judge", required: true, failure: "fatal" },
+				],
 				"inconclusive-root",
 			),
 			{ captureBaseDir: root },
@@ -155,14 +243,17 @@ describe("engine", () => {
 						items: [
 							{ op: "ref", id: "risky" },
 							{ op: "ref", id: "safe" },
+							{ op: "ref", id: "judge" },
 						],
 					}),
 					risky: leafNode({ title: "risky" }),
 					safe: leafNode({ title: "safe" }),
+					judge: agenticLeaf(),
 				},
 				[
 					{ parent: "root", child: "risky", required: true, failure: "tolerable" },
 					{ parent: "root", child: "safe", required: true, failure: "fatal" },
+					{ parent: "root", child: "judge", required: true, failure: "fatal" },
 				],
 				"tolerated",
 			),
@@ -182,14 +273,17 @@ describe("engine", () => {
 						items: [
 							{ op: "ref", id: "risky" },
 							{ op: "ref", id: "safe" },
+							{ op: "ref", id: "judge" },
 						],
 					}),
 					risky: leafNode({ title: "risky" }),
 					safe: leafNode({ title: "safe" }),
+					judge: agenticLeaf(),
 				},
 				[
 					{ parent: "root", child: "risky", required: true, failure: "degrade", degradeTo: "safe" },
 					{ parent: "root", child: "safe", required: true, failure: "fatal" },
+					{ parent: "root", child: "judge", required: true, failure: "fatal" },
 				],
 				"degraded",
 			),
@@ -444,8 +538,21 @@ describe("engine", () => {
 		const fixture = await makeFixture(root, { programmatic: stubProgrammatic() });
 		const compiled = await fixture.engine.create(
 			graph(
-				{ root: compositeNode({ op: "all", items: [{ op: "ref", id: "leaf" }] }), leaf: leafNode() },
-				[{ parent: "root", child: "leaf", required: true, failure: "fatal" }],
+				{
+					root: compositeNode({
+						op: "all",
+						items: [
+							{ op: "ref", id: "leaf" },
+							{ op: "ref", id: "judge" },
+						],
+					}),
+					leaf: leafNode(),
+					judge: agenticLeaf(),
+				},
+				[
+					{ parent: "root", child: "leaf", required: true, failure: "fatal" },
+					{ parent: "root", child: "judge", required: true, failure: "fatal" },
+				],
 				"cancelled",
 			),
 			{ captureBaseDir: root },

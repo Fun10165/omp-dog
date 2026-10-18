@@ -6,7 +6,7 @@
 # fail, and inheritance on re-run. Assertions read the engine's own persisted
 # report (stdout JSON + <work>/.omp/dog/runs/*.json), never the model's prose.
 #
-# Costs two short model turns (cases 2 and 3). Usage: dev/smoke.sh [model]
+# Costs four short model turns (cases 2, 4, 5, 6); re-runs inherit. Usage: dev/smoke.sh [model]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 model="${1:-deepseek/deepseek-flash}"
@@ -25,41 +25,53 @@ const leaf = (id, title, target, goal) => [id, {
     ? { verifier: { mode: "programmatic", script: "file-non-empty" } }
     : { verifier: { mode: "agentic", goal } }),
 }];
-const graph = (id, target, goal) => ({
-  schemaVersion: "0.9",
-  id,
-  root: "root",
-  nodes: Object.fromEntries([
-    ["root", {
-      kind: "composite", title: "root", constraint: "hard", target,
-      completion: { op: "all", items: [{ op: "ref", id: "leaf" }] },
-    }],
-    leaf("leaf", "smoke leaf", target, goal),
-  ]),
-  contains: [{ parent: "root", child: "leaf", required: true, failure: "fatal" }],
-  dependsOn: [],
-});
+const graph = (id, target, goal, judge = false) => {
+  const nodes = [leaf("leaf", "smoke leaf", target, goal)];
+  if (judge) nodes.push(leaf("judge", "smoke judge", target,
+    "The captured object must be present and readable."));
+  const ids = nodes.map(([nodeId]) => nodeId);
+  return {
+    schemaVersion: "0.9",
+    id,
+    root: "root",
+    nodes: Object.fromEntries([
+      ["root", {
+        kind: "composite", title: "root", constraint: "hard", target,
+        completion: { op: "all", items: ids.map((nodeId) => ({ op: "ref", id: nodeId })) },
+      }],
+      ...nodes,
+    ]),
+    contains: ids.map((nodeId) => ({ parent: "root", child: nodeId, required: true, failure: "fatal" })),
+    dependsOn: [],
+  };
+};
 writeFileSync(`${dir}/script-graph.json`, JSON.stringify(graph("smoke-script", "artifact.txt"), null, 2));
 writeFileSync(`${dir}/agentic-graph.json`, JSON.stringify(
   graph("smoke-agentic", "artifact.txt", "The captured file must contain the exact line: smoke artifact"), null, 2));
 writeFileSync(`${dir}/negative-graph.json`, JSON.stringify(
   graph("smoke-negative", "wrong.txt", "The captured file must contain the exact line: smoke artifact"), null, 2));
 writeFileSync(`${dir}/dir-graph.json`, JSON.stringify(
-  graph("smoke-directory", "bundle",
-    "The captured directory must contain a file named inside.txt whose only line is: smoke artifact"), null, 2));
+  graph("smoke-directory", "bundle", undefined, true), null, 2));
 writeFileSync(`${dir}/git-graph.json`, JSON.stringify({
   schemaVersion: "0.9", id: "smoke-git", root: "root",
   nodes: {
     root: {
       kind: "composite", title: "root", constraint: "hard", target: { kind: "git", ref: "HEAD" },
-      completion: { op: "all", items: [{ op: "ref", id: "leaf" }] },
+      completion: { op: "all", items: [{ op: "ref", id: "leaf" }, { op: "ref", id: "judge" }] },
     },
     leaf: {
       kind: "leaf", title: "smoke git leaf", constraint: "hard", target: { kind: "git", ref: "HEAD" },
       verifier: { mode: "programmatic", script: "file-non-empty" },
     },
+    judge: {
+      kind: "leaf", title: "smoke git judge", constraint: "hard", target: { kind: "git", ref: "HEAD" },
+      verifier: { mode: "agentic", goal: "The captured tree must be present and readable." },
+    },
   },
-  contains: [{ parent: "root", child: "leaf", required: true, failure: "fatal" }],
+  contains: [
+    { parent: "root", child: "leaf", required: true, failure: "fatal" },
+    { parent: "root", child: "judge", required: true, failure: "fatal" },
+  ],
   dependsOn: [],
 }, null, 2));
 JS
@@ -71,7 +83,9 @@ dog() { bun cli.ts "$@" --project "$work" --model "$model"; }
 
 graph_id() { node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).graphId)' "$1"; }
 root_state() { node -e 'process.stdout.write(String(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).rootState))' "$1"; }
-inherited() { node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).inherited.join(","))' "$1"; }
+goal_state() {
+	node -e 'process.stdout.write(String(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).goals.find((goal) => goal.goalId === process.argv[2]).state))' "$1" "$2"
+}
 
 failed=0
 check() { # $1=label $2=expected $3=actual
@@ -92,10 +106,17 @@ else
 	check "node can load cli.ts" "ok" "failed (strip-only unsupported syntax in a source file)"
 fi
 
-echo "case 1 — script kernel (no model turn)"
-dog create "$work/script-graph.json" > "$work/script-create.json"
-dog run "$(graph_id "$work/script-create.json")" > "$work/script-run.json"
-check "script kernel" "success" "$(root_state "$work/script-run.json")"
+echo "case 1 — an all-programmatic graph is rejected (no model turn)"
+if dog create "$work/script-graph.json" > "$work/script-create.json" 2> "$work/script-create.err"; then
+	check "all-programmatic graph rejected" "rejected" "accepted"
+else
+	check "all-programmatic graph rejected" "rejected" "rejected"
+	if grep -q "entirely programmatic" "$work/script-create.err"; then
+		check "rejection names the rule" "yes" "yes"
+	else
+		check "rejection names the rule" "yes" "no"
+	fi
+fi
 
 echo "case 2 — agentic kernel (one verifier session over RPC)"
 dog create "$work/agentic-graph.json" > "$work/agentic-create.json"
@@ -107,7 +128,7 @@ check "verifier session recorded" "agentic" \
 
 echo "case 3 — inheritance (same graph, same bytes)"
 dog run "$agentic_id" > "$work/agentic-rerun.json"
-check "leaf inherited" "leaf" "$(inherited "$work/agentic-rerun.json")"
+check "leaf inherited" "inherited" "$(goal_state "$work/agentic-rerun.json" leaf)"
 
 echo "case 4 — falsification (a bad sample must fail the root)"
 dog create "$work/negative-graph.json" > "$work/negative-create.json"
@@ -121,7 +142,7 @@ check "directory capture is a tree" "tree:" \
 dog run "$(graph_id "$work/dir-create.json")" > "$work/dir-run.json"
 check "verifier reads the frozen tree" "success" "$(root_state "$work/dir-run.json")"
 dog run "$(graph_id "$work/dir-create.json")" > "$work/dir-rerun.json"
-check "tree leaf inherited on re-run" "leaf" "$(inherited "$work/dir-rerun.json")"
+check "tree leaf inherited on re-run" "inherited" "$(goal_state "$work/dir-rerun.json" leaf)"
 
 echo "case 6 — git target (a commit, not the working tree)"
 (
@@ -135,7 +156,7 @@ check "git capture is keyed by the commit" "git:" \
 dog run "$(graph_id "$work/git-create.json")" > "$work/git-run.json"
 check "git tree judged" "success" "$(root_state "$work/git-run.json")"
 dog run "$(graph_id "$work/git-create.json")" > "$work/git-rerun.json"
-check "git leaf inherited on re-run" "leaf" "$(inherited "$work/git-rerun.json")"
+check "git leaf inherited on re-run" "inherited" "$(goal_state "$work/git-rerun.json" leaf)"
 
 echo
 if [ "$failed" -eq 0 ]; then

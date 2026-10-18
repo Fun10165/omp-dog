@@ -212,6 +212,22 @@ function parseVerifier(value: unknown, path: string, errors: string[]): GoalNode
 	return goal === undefined ? undefined : { mode: "agentic", goal };
 }
 
+/** A composite subtree must carry at least one agentic judgment; scripts alone are ordinary tests. */
+function subtreeHasAgenticJudgment(
+	id: GoalId,
+	nodes: Record<GoalId, GoalNodeInput>,
+	children: ReadonlyMap<string, readonly string[]>,
+	seen: Set<string>,
+): boolean {
+	const node = nodes[id];
+	if (node === undefined) return false;
+	if (node.verifier?.mode === "agentic") return true;
+	if (seen.has(id)) return false;
+	seen.add(id);
+	for (const child of children.get(id) ?? []) if (subtreeHasAgenticJudgment(child, nodes, children, seen)) return true;
+	return false;
+}
+
 function validateGraphReferences(
 	root: GoalId,
 	nodes: Record<GoalId, GoalNodeInput>,
@@ -224,6 +240,7 @@ function validateGraphReferences(
 	const rootNode = nodes[root];
 	if (rootNode !== undefined && rootNode.constraint !== "hard")
 		errors.push("$.root: root goal must be a hard constraint");
+	if (rootNode !== undefined && rootNode.kind !== "composite") errors.push("$.root: root goal must be a composite");
 	const children = new Map<string, string[]>();
 	const edgeKeys = new Set<string>();
 	for (const edge of contains) {
@@ -272,6 +289,13 @@ function validateGraphReferences(
 		if (parsed.errors.length > 0)
 			errors.push(...parsed.errors.map((error) => `$.nodes.${parent}.completion${error.slice(1)}`));
 		else if (parsed.expression !== undefined) nodes[parent] = { ...node, completion: parsed.expression };
+	}
+	for (const [parent, node] of Object.entries(nodes)) {
+		if (node.kind !== "composite") continue;
+		if (!subtreeHasAgenticJudgment(parent, nodes, children, new Set()))
+			errors.push(
+				`$.nodes.${parent}: composite subtree is entirely programmatic; every DoG branch needs at least one agentic judgment`,
+			);
 	}
 	const reachable = new Set<string>();
 	const queue = [root];
