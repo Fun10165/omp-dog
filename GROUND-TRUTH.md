@@ -35,6 +35,8 @@
 - 提取口径：`message.role == "user"` 且 `attribution == "user"`；系统注入的 `custom_message` 不计入；同一文本按（时间，文本）去重；
 - 原件路径：`/Users/fun10165/Archive/old-dog-20261018/dsh-dog-repo/GROUND-TRUTH-USER-INPUTS.md`。
 
+这组 756 / 8 是 Markdown 提取文件自己的去重计数。旧仓库同目录的结构化提取 `ground-truth-rows.json` 是 2314 行、13 个唯一会话（未去重，包含更多非 DoG 会话）。两处口径不同；引用时以具体会话编号和时间定位，不把 756 当作全部会话的总数。
+
 DoG 设计的主要来源会话：
 
 | 会话 | 条数 | 内容 |

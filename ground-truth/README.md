@@ -23,7 +23,7 @@ The file's own header states the rule:
 - system-injected `custom_message` entries (for example, todo prefaces) are excluded;
 - identical text is de-duplicated by `(time, text)`.
 
-It contains **756** entries from **8** sessions. The sessions are:
+It contains **756** entries from **8** sessions. These counts describe this Markdown file after de-duplication, not the raw row count. The sessions are:
 
 | Session | Entries | Main topic |
 |---|---:|---|
