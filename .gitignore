@@ -4,6 +4,9 @@ node_modules/
 # DoG state written into this repository when a run points at it
 .omp/dog/
 
+# project-local skill installs used for this project
+.omp/skills/
+
 # editor / OS
 .DS_Store
 *.tsbuildinfo
