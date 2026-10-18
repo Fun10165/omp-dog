@@ -79,7 +79,7 @@ Two kernels, and only two:
 
 | Kernel | Judged by | Contract |
 |---|---|---|
-| `programmatic` | a script from `scripts/`, run with the frozen object's path as its only argument | stdout `{"verdict":"pass\|fail\|inconclusive","evidence":…}`; a non-zero exit or unparsable output is `inconclusive` |
+| `programmatic` | a script from `scripts/`, run with the frozen object's path as its only argument | stdout `{"verdict":"pass\|fail\|inconclusive","evidence":…}`; a missing script, an execution failure, a non-zero exit, or unparsable/invalid output is `inconclusive` |
 | `agentic` | one `omp --mode rpc` verifier session, spawned per goal | the session reads the frozen object and calls the host tool `dog_submit_verdict` once; that call *is* the verdict |
 
 A verifier session is started with a frozen plan, because OMP fixes the tool face and the
@@ -87,7 +87,7 @@ system prompt at launch:
 
 ```bash
 omp --mode rpc --no-ui --no-extensions --no-skills --no-rules \
-    --tools read,grep,glob,find --cwd <frozen object dir> \
+    --tools read,grep,glob --cwd <frozen object dir> \
     --session-dir <evidence dir> --append-system-prompt "<prompts/verifier.md>"
 ```
 
@@ -157,9 +157,10 @@ the session's own; the engine binds it to the bytes and the goal it was issued f
 - `dependsOn` reads "{source} waits for {target}": a scheduling gate, nothing more.
 - `target` names what is judged: a workspace-relative path (a file, or a directory frozen as a
   cloned tree), or `{"kind": "git", "ref": "HEAD"}` for a committed tree, with an optional
-  `"path": "src/lib"` for one subtree of it. A ref that does not resolve settles `missing` (so a
-  graph can gate on a commit that does not exist yet); a workspace that is not a repository at all
-  is a configuration error and throws.
+  `"path": "src/lib"` for one subtree of it. A ref that does not resolve is captured as
+  `exists: false` with a `missing:` digest prefix (so a graph can gate on a commit that does not
+  exist yet); the goal then settles by its verifier, often `needs_human` or `failure`. A workspace
+  that is not a repository at all is a configuration error and throws.
 - `background` (optional) names workspace-relative markdown files handed to **every** agentic
   verifier before its goal, in two tiers: `general` — what this system is and how to read
   what is being judged (stable; it changes when the product changes) — and `specific` — only what
@@ -168,7 +169,7 @@ the session's own; the engine binds it to the bytes and the goal it was issued f
   unanswerable without the specific tier. Both files are read and frozen at `create`, both digests
   fold into every agentic judgment identity (editing either re-judges the graph), and naming a file
   that cannot be read is an error rather than a silent omission.
-- The root is `composite` with `constraint: "hard"`.
+- The root is `composite` with `constraint: "hard"`; both are enforced by `create`.
 - `$schema` (optional) is editor metadata: a graph file may name a JSON Schema for tooling, and
   the parser ignores it rather than folding it into the compiled graph.
 
@@ -190,9 +191,10 @@ for one graph on `127.0.0.1`, opens it in a browser, and writes the file back on
 
 Two properties come from the canvas instead of from hand-editing:
 
-- A composite's `completion` is **derived** from its children in canvas order (top to bottom), so
-  the expression cannot drift out of sync with the containment edges. Fill the `completion` field
-  to override that for `any` / `not` / `atLeast` shapes.
+- A composite's `completion` is **derived** as `all(ref …)` over its children, so the expression
+  cannot drift out of sync with the containment edges. Canvas order only determines the order the
+  refs are written; `all` itself is order-independent. Fill the `completion` field to override that
+  for `any` / `not` / `atLeast` shapes.
 - Saving runs **the same validator the engine uses** (`create` / `dog_validate`). A graph it
   rejects is reported in the page and **nothing is written**; the canvas's own structural rules
   (exactly one root, one parent per node, a composite with children, a leaf with a judgment) are

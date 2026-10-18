@@ -11,9 +11,10 @@
  *   - a wire out of the 包含 port is containment (`parent -> child`);
  *   - a wire out of the 依赖 port is a dependency (`source -> target`).
  *
- * A composite's completion expression is *derived* from its children in canvas
- * order (top to bottom) unless the node carries an explicit override. The
- * derivation is what keeps the structure and the expression from drifting; the
+ * A composite's completion expression is *derived* as `all(ref …)` over its
+ * children unless the node carries an explicit override. Canvas order only
+ * decides the order the refs are written; `all` itself is order-independent.
+ * The derivation keeps the structure and the expression from drifting; the
  * override is the escape hatch for `any` / `not` / `atLeast` shapes.
  *
  * Canvas field names are exactly the `df-*` attribute names the page binds, so
@@ -335,7 +336,7 @@ export function fromCanvas(canvas: Canvas): Document {
 		...canvas.meta.nodeOrder.filter((id) => nodes.has(id)),
 		...[...nodes.keys()].filter((id) => !canvas.meta.nodeOrder.includes(id)),
 	];
-	/** Canvas order (top to bottom) is the reading order the derived expression follows. */
+	/** Canvas order (top to bottom) is the order the derived `all(...)` items are written. */
 	const visualOrder: Record<string, number> = {};
 	let position = 0;
 	for (const id of nodes.keys()) {

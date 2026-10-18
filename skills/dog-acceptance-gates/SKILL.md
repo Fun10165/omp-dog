@@ -17,7 +17,7 @@ description: 用 DoG(DAG of Goals)对非形式化交付物做机械验收:拆成
 (改完再跑,没变的项 0 成本复用上次判决)。
 
 不用:能用一条命令精确判定的东西(那是普通测试/CI 脚本)。**任何分支都不能全是程序化节点**
-——DoG 是判断层,不是规则层的替代品。
+——`create` 会拒绝全程序化的组合子树;DoG 是判断层,不是规则层的替代品。
 
 边界:**DoG 不执行生成/开发动作**,只判「东西好不好」。产物由你(或你派发的执行者)做出来。
 
@@ -32,10 +32,13 @@ omp-dog host --project . --model <m>          # 起一个会话,并在会话里�
 ```
 
 常用参数:`--concurrency <n>`(并发验证会话数,默认 4)、`--timeout <秒>`(单个判决预算,默认 900)、
-`--model <m>` `--thinking <等级>`(验证会话用)。状态落盘在 **`<项目>/.omp/dog/`**。
+`--max-sandbox-mb <MiB>`(冻结目标体积上限,默认 64)、`--model <m>` `--thinking <等级>`(验证会话用)。
+状态落盘在 **`<项目>/.omp/dog/`**。
 
-`create` / `run` / `status` 打印 JSON,直接读它即可,不要靠猜。`run` 的退出码:`0` 表示
-`success` 或 `partial_success`,其余为 `1`。
+`create` / `run` / `status` 打印 JSON,直接读它即可,不要靠猜。`create` 输出
+`graphId` / `graphDigest` / `nodes` / `acceptancePlans`;`run` 与 `status` 输出
+`runId` / `graphId` / `graphDigest` / `state` / `rootState` / `inherited` / `goals` / `generatedAt`。
+`run` 的退出码:`0` 表示 `success` 或 `partial_success`,其余为 `1`。
 
 在 `host` 模式里,同样的四件事是四个工具:`dog_validate` / `dog_create` / `dog_run` / `dog_status`。
 `dog_run` 会边跑边把逐目标状态推成工具更新。
@@ -46,9 +49,9 @@ omp-dog host --project . --model <m>          # 起一个会话,并在会话里�
 **可视化编辑(人自己改图时用)**:`bun run studio <图文件.json>` 会在 `127.0.0.1` 起一个
 [Drawflow](https://github.com/jerosoler/Drawflow) 画布并在浏览器打开。节点是目标(画布上显示 id/标题/
 判据预览,其余字段在右侧属性面板);**蓝色实线=包含(父→子)、橙色虚线=依赖(先→后)**。
-两条由画布保证、不必手写的性质:组合节点的 `completion` **按子节点在画布上的上下顺序自动推导**
-(`any`/`not`/`atLeast` 才需要自己填覆盖);**保存前跑的是与 `create` 同一个校验器,不通过就报错且
-一个字都不写**。每次保存会留下 `<图>.bak.<本地时间戳>`(只保留最近 5 个),节点位置写在 `<图>.layout.json`。
+两条由画布保证、不必手写的性质:组合节点的 `completion` 留空时,会把**子节点集合**写成
+`all(ref …)`(顺序不参与判定,只影响写出的数组次序;`any`/`not`/`atLeast` 才需要自己填覆盖);
+**保存前跑的是与 `create` 同一个校验器,不通过就报错且一个字都不写**。每次保存会留下 `<图>.bak.<本地时间戳>`(只保留最近 5 个),节点位置写在 `<图>.layout.json`。
 它是给人用的交互界面,agent 改图仍应直接改 JSON 或让生成脚本产出 JSON。
 
 ## 图(schemaVersion `0.9`)
@@ -76,6 +79,8 @@ omp-dog host --project . --model <m>          # 起一个会话,并在会话里�
 - `composite`:`{kind, title, constraint, target, completion, verifier?}` — `completion` 组合子目标;
   可选的 `verifier` 是**整体断言**(子树全结算后再判一次,**只降不升**)。
 
+约束只有 `hard` / `soft`;只有根节点的 `hard` 会被强制执行,非根 `soft` 只产生告警,不改变组合结果。
+
 **边**:
 
 - `contains`:`{parent, child, required: true|false, failure: "fatal"|"tolerable"|"degrade", degradeTo?}`
@@ -89,11 +94,13 @@ omp-dog host --project . --model <m>          # 起一个会话,并在会话里�
 
 - `{"mode":"programmatic","script":"file-non-empty"}` — 脚本库 `<repo>/scripts/`;引擎把**冻结副本路径**
   作为唯一参数传给脚本,脚本往 stdout 写 `{"verdict":"pass|fail|inconclusive","evidence":<任意 JSON>}`。
-  非零退出或输出不可解析 = `inconclusive`。要新规则就加脚本,别指望在话里描述规则。
+  脚本不在库、执行失败、非零退出、输出不是 JSON/对象、`verdict` 非法,全部 = `inconclusive`;
+  `evidence` 缺省不影响判决,只把证据记为 `{outcome:"no evidence supplied by script"}`。要新规则就加脚本,别指望在话里描述规则。
 - `{"mode":"agentic","goal":"……"}` — goal 就是判据。引擎把它连同**冻结的捕获副本**
-  交给一个只读的验证会话;那个会话必须调 `dog_submit_verdict` 交回结论与证据。
+  交给一个只读的验证会话;那个会话必须调 `dog_submit_verdict` 交回结论与证据。会话结束还有 5 秒宽限;
+  到预算仍未交判决 = `inconclusive`,根会落 `needs_replan`。
 
-`root` 必须是 `composite` 且 `constraint: "hard"`。
+`root` 必须是 `composite` 且 `constraint: "hard"`;`create` 会拒绝 leaf root 和非 hard root。
 
 ## 标准流程
 
@@ -113,10 +120,13 @@ omp-dog host --project . --model <m>          # 起一个会话,并在会话里�
 | `rootState: "success"` | 各硬项全过 | 汇报通过 + 关键 evidence |
 | `rootState: "failure"` | 有 fatal 项失败 | 找出 `failure` 节点,把 evidence/reason 里的具体罪名转达用户 |
 | `rootState: "needs_replan"` | 有节点判不了 | **不要猜**;如实转达「无法自动判定 + 原因」 |
-| `rootState: "partial_success"` | 根是 partial 且部署允许 | 说明哪项是 tolerable 失败 |
+| `rootState: "partial_success"` | 根是 partial 且配置允许(`allowPartialRoot`) | 说明哪项是 tolerable 失败 |
+| `rootState: "cancelled"` | 运行被取消,未结算的目标也标为 cancelled | 看是什么中断了;不要把取消当成通过 |
 | goal `inherited` | 对象与判据都没变,复用上次判决 | 正常,`inheritedFrom` 指向来源 run |
 | goal `needs_human` | 判据执行器诚实说判不了 | 转达理由;要更精确就改 goal 后重新 create |
 | goal `blocked` | 依赖项未完成 | 看 `dependsOn` |
+
+`RootTerminalState` 还声明了 `infeasible`,但当前引擎不会产生这个值。
 
 每个 agentic 目标的判决里带 `verifier.sessionFile`(验证会话的转写路径):要复盘「它凭什么这么判」,
 读那份转写。
@@ -131,12 +141,13 @@ omp-dog host --project . --model <m>          # 起一个会话,并在会话里�
 ## 常见错误
 
 1. `target` 用了绝对路径 → 拒绝;必须是工作区内的**相对路径**。
-2. **把整棵子树写成全程序化** → 那不是 DoG;全规则的部分交给普通测试/脚本。
+2. **把整棵子树写成全程序化** → `create` 会拒绝;全规则的部分交给普通测试/脚本。
 3. `verifier` 里写了 `mode/script/goal` 以外的字段(id/参数/工具白名单) → 不存在,会报错。
-4. leaf 忘写 `verifier`,节点忘写 `target`,或 root 不是 `hard` → `create` 直接拦。
+4. leaf 忘写 `verifier`,节点忘写 `target`,或 root 不是 `composite`/`hard` → `create` 直接拦。
 5. `dependsOn` 方向写反 → 顺序反了,或者无谓地串行。
 6. 产物改了却不重新 `create` → 判的仍是旧字节(引擎按捕获摘要判继承)。
-7. git 目标的 `ref` 写错(标签不存在、分支名拼错)→ 结算为 `missing`,不报错;工作区**不是** git 仓库才报错。
+7. git 目标的 `ref` 写错(标签不存在、分支名拼错)→ 不报错,但捕获对象记为 `exists: false`、
+   摘要前缀 `missing:`;目标最终由判据决定,多数落到 `needs_human` 或 `failure`。工作区**不是** git 仓库才报错。
 
 ## 报告格式(收口用)
 
