@@ -98,7 +98,7 @@ omp-dog host --project . --model <m>          # 起一个会话,并在会话里�
   `evidence` 缺省不影响判决,只把证据记为 `{outcome:"no evidence supplied by script"}`。要新规则就加脚本,别指望在话里描述规则。
 - `{"mode":"agentic","goal":"……"}` — goal 就是判据。引擎把它连同**冻结的捕获副本**
   交给一个只读的验证会话;那个会话必须调 `dog_submit_verdict` 交回结论与证据。会话结束还有 5 秒宽限;
-  到预算仍未交判决 = `inconclusive`,根会落 `needs_replan`。
+  到预算仍未交判决 = `inconclusive`,该目标结算为 `needs_human`;若没有别的 fatal 失败,根节点结算为 `needs_replan`。
 
 `root` 必须是 `composite` 且 `constraint: "hard"`;`create` 会拒绝 leaf root 和非 hard root。
 
