@@ -1,0 +1,213 @@
+# dsh-dog → OMP 移植:方案与实施记录
+
+> 状态:**已实施并真机验证**(2026-09-17;证据坐标见下一节,逐项见 §7)。
+> 调研口径:OMP **18.2.3**(本机 `~/.local/bin/omp`,单文件二进制)+ 官方 npm 包 `@oh-my-pi/pi-coding-agent@18.2.4`(完整 `src/`)。
+> 安装位置:`~/.omp/agent/extensions/dog/`(自动发现,已生效)。**仓库形态待定**(见 §9)。
+
+---
+
+## 如何复核本文档(证据坐标)
+
+文中每条「实测 / 已验证 / 证据」的复核入口都在这五类里:
+
+- **OMP 官方源码** —— 文中的 `src/...:line` 一律相对这一份解包产物:
+  ```sh
+  npm pack @oh-my-pi/pi-coding-agent@18.2.4 && tar xzf oh-my-pi-pi-coding-agent-18.2.4.tgz   # → package/
+  ```
+  凡是写成 `@oh-my-pi/pi-agent-core@18.2.4 src/...` 的(`AgentToolResult`、`ToolLoadMode` 的定义处),该包不在上面的 tarball 内,来自类型沙箱 `omp-dog/dev/typecheck/package.json` 钉的同一版本(缺失时 `omp-dog/dev/typecheck.sh` 会先装它)。
+- **扩展能力探针** —— `docs/omp-probes/`:脚本把结果写到 `/tmp/omp-probe/result*.json`,同目录的 `result*.json` 是留存(`index.ts`→`result.json`、`probe2.ts`→`result2.json`、`probe4.ts`→`result4.json`;`probe3.ts` 的结果未留存)。`probe5.ts` 是**类型层**探针,输出在 `result5.txt`。
+- **端到端冒烟** —— `omp-dog/dev/smoke.sh`:三个用例(脚本判据 / agentic 判据 / 坏样本拦截)。断言读的是**引擎自身落盘状态**(`<work>/.omp/dog/runs/*.json` 的 `rootState`,以及 dispatch 结算文件个数),**不读模型措辞**;工作目录是 `mktemp -d "${TMPDIR:-/tmp}/omp-dog-smoke-XXXXXX"`,脚本开头打印。
+- **真机会话原件** —— `~/.omp/agent/sessions/<cwd slug>/<时间戳>_<uuid>.jsonl`。文中引用两份:
+  - **smoke 会话** = `--private-tmp-dog-smoke--/2026-09-17T11-01-16-630Z_01a0af07-26d6-704c-beb8-c5788159a415.jsonl`(§7 的行号都在这一份;它派发的两个子代理在同名目录下:`dog-v1.jsonl` / `dog-neg.jsonl`);
+  - **本仓审计会话** = `-Developer-dsh-dog/2026-08-19T07-47-37-134Z_01a018fd-6e2e-7000-9558-bfce53f24bcf.jsonl`(§2.1 引用的 `<task-result id="dog-verify-1" duration="1m8s">` 在 `:16468`)。
+- **判据结算** —— 受审项目内 `<项目>/.omp/dog/dispatches/<requestId>.request.json` 与同名 `.settlement.json`(`request` 带冻结对象路径与绑定摘要,`settlement` 带子代理判决),冻结字节在同名目录 `<requestId>/object/<target>`。
+
+---
+
+## 1. 一句话结论
+
+dsh-dog 的**判据层(引擎/图/存储/台账,3071 行)零改动可用**;适配层与展示层重写。(行数复核:`wc -l src/core/*.ts` → 3071,见 §3。)
+唯一的硬约束:**OMP 扩展没有任何派发 subagent 的接口**,所以 agentic 判据的执行者从「扩展自己起子代理」改成
+「模型用 `task` 派发、扩展做判据与台账权威」。
+
+---
+
+## 2. OMP 机制盘点(实测)
+
+本节每条都注明证据位置,分三类:`探针`(本仓 `docs/omp-probes/` 的脚本与结果 JSON)、
+`源码`(官方 npm 包 `@oh-my-pi/pi-coding-agent@18.2.4` 解包后的 `path:line`)、
+`真机`(本机 omp 18.2.3 上可重跑的命令与观察结果)。标 `[推断]` 的是我从材料里读出的结论,
+不是直接观测。
+
+### 2.1 可用
+
+| 机制 | 入口 | 证据 |
+|---|---|---|
+| 工具注册(+ TUI 自定义渲染) | `pi.registerTool({name,label,description,parameters,loadMode,approval,execute,renderCall,renderResult})` | `源码` `src/extensibility/extensions/types.ts` 的 `ToolDefinition`(字段与 `execute` 签名);`真机` 本仓 7 个工具已注册,渲染帧见下条注释的 tui-check 会话(`dog graphId=tui-check mode=auto` → `dog success ✓✓`) |
+| 命令 / 快捷键 / flag | `pi.registerCommand` / `registerShortcut` / `registerFlag` | `源码` 同上文件的 `ExtensionAPI`;`真机` `/dog` 在本仓 tui-check 会话里执行并打出报告卡 |
+| 状态行 / widget / 全屏 overlay | `ctx.ui.setStatus` / `setWidget(key, string[]\|ComponentFactory, {placement})` / `custom({overlay})` | `源码` `src/modes/controllers/extension-ui-controller.ts`(widget 实现,string[] 上限 10 行)+ `types.ts` 的 `ExtensionUIContext`;`真机` 底栏出现 `dog success ✓✓`(tui-check 会话帧) |
+| 消息卡(不触发 turn) | `pi.sendMessage({customType,content,display:true},{triggerTurn:false})` | `源码` `types.ts` 的 `sendMessage` 选项(`deliverAs`/`triggerTurn`)与 `src/modes/components/message-frame.ts`(默认按 markdown 渲染正文);`真机` `/dog` 打出的 `customType:"dog.report"` 卡片 |
+| 子进程 | `pi.exec(cmd, args[], {cwd,signal,timeout})` → `{stdout,stderr,code,killed}` | `源码` `types.ts` 的 `exec` 声明 + `src/exec/exec.ts` 的 `ExecResult`;`真机` 脚本判据经它执行(`omp-dog/dev/smoke.sh` 用例 1 的 evidence 即脚本 stdout) |
+| 持久化 | 自己的文件树 + `pi.appendEntry` / `ctx.sessionManager`(只读,含 `getArtifactsDir/saveArtifact`) | `源码` `types.ts` 的 `appendEntry` + `src/session/session-manager.ts` 的 `ReadonlySessionManager` pick 列表;`真机` 本仓全部状态落在 `<项目>/.omp/dog/`(smoke 工作目录可查) |
+| 组件库 | **静态** `import { Container, Text } from "@oh-my-pi/pi-tui"`(loader 重写到二进制内置副本)。证据:`源码` `src/extensibility/plugins/legacy-pi-compat.ts` 的 `PI_PACKAGE_NAMES` 与 `legacyPiPackageRootOverrides`;`探针` `docs/omp-probes/probe4.ts` → `result4.json`(`canConstruct: "ok"`) |
+| 扩展包自带 agent 定义 | `<extension-root>/agents/*.md` 是 task 发现链第 3 层。证据:`真机` 本机会话用 `task {agent:"dog-verifier"}` 派发成功,子代理 `dog-verify-1` 运行 1m8s 并写下结算文件 `<项目>/.omp/dog/dispatches/*.settlement.json`(原件:本仓审计会话 `:16468` 的 `<task-result id="dog-verify-1" agent="dog-verifier" status="completed" duration="1m8s">`,其 `settlementPath` 指向 `dispatches/eee6b8…/…settlement.json`) |
+
+### 2.2 不可用 / 受限
+
+- **派发 subagent:无 API**。证据:`探针` `docs/omp-probes/index.ts` → `result.json` 的 `piProto`/`ctxProto` 全量枚举(各 30/23 项,含 `constructor`,无任何 spawn/agent 方法);`源码` `src/extensibility/extensions/types.ts:540` 的 `invokeTool` 注释为同名内置委托。
+- 调任意内置工具:不行。证据:`源码` `types.ts:540`(`invokeTool` 只在重注册同名内置时存在)+ `探针` `result.json` 里 `ctxProto` 无通用调用面。
+- Web 面板 / HTTP 路由:无官方通道。证据:`源码` `src/modes/rpc/rpc-mode.ts:883-1056`(`--mode=rpc-ui` 只是 stdio RPC + 工具 UI 通道;该文件头注释 `:1-10` 自述 "JSON stdin/stdout protocol",全文匹配 `http`/`createServer`/`listen(` 为 0 处)。导出 HTML 的工具卡来自**构建期字面量注册表**:`源码` `src/export/html/tool-views.generated.js:1`(头注释 `Auto-generated by packages/collab-web/scripts/build-tool-views.ts - DO NOT EDIT`)与 `:35`(`function fh(t){return iR[t]??ba}`,而 `iR` 的键只有内置工具名),扩展工具名不在表内 → 落通用视图 `ba={Summary:_0,Body:z0}`(`z0` 就是 `JSON.stringify(args,null,2)` + 结果);消费方见 `源码` `src/export/html/template.js:919-941`(`<omp-tool-view>` 组件)。
+- 热重载:无,改扩展要重启会话。证据:`真机` 本机实测——改 `index.ts` 新增 `graphFile` 参数后,当前已启动的会话仍按旧 schema 工作,直到另起一次 `omp -p` 才生效;`源码` `src/extensibility/extensions/loader.ts` 只在加载期 import。
+- 隔离:扩展与宿主同进程无隔离,未捕获异常掀翻整个 session。证据:`omp read omp://extensions.md` 的 "Background work" 段(单文件版第 237-247 行:裸 `setTimeout` 抛错以 `uncaughtException` 结束会话,须改用 `ctx.setInterval`/`ctx.setTimeout`)。
+- 扩展包内的 `skills/` 不被发现。证据:`真机` 把 `SKILL.md` 放进 `<extension-root>/skills/<name>/` 后,`omp -p --model <m> "列出含 dog 的 skill 名"` 只返回托管库里的 skill;同一条命令在把该 skill 装成托管 skill 后返回了它。会话原件:smoke 会话 `:87-88`(未装托管 skill 时只答出托管库里的 `dog-v02-agentic-ci`)与 `:95`(装成托管 skill 后同时列出 `dog-acceptance-gates`)。
+
+### 2.3 需要但缺位的概念
+
+OMP **没有通用「验证器」概念**——最接近的只有 advisor 意见、`cleanse` 环、`security_scan` 证据库、subagent `outputSchema` 校验。`[推断]`
+依据是 `源码` `src/` 目录清单与官方文档索引(`omp://` 131 篇)里没有验证器契约,只有上述若干专用机制;这是"未发现",不等于"不存在"。
+DoG 的机械判据 + 证据台账在这里是**空位补位**,不是重复造轮子。
+
+---
+
+## 3. 逐能力映射
+
+| dsh-dog | OMP | 处置 |
+|---|---|---|
+| `src/core/*`(engine/model/graph/storage/verifiers/logic/verifier-file/debug) | 无(宿主无关) | **原样搬**(dog/ 下 core/)。复核:`wc -l src/core/*.ts` → 3071 行;`grep -rl '@deepseek-ai' src/core` → 0 个文件 |
+| `src/shared/protocol.ts`(路由常量) | — | 删 |
+| `src/dsh/plugin.ts`(Cordis) | 扩展默认工厂 | 重写 |
+| `src/dsh/tools.ts`(8 个工具) | `pi.registerTool` | 重写为 **5 个**(`dog_validate`/`create`/`run`/`status`/`cancel`)+ 2 个展示工具(`dog_graph`/`dog_ledger`);`dog_wait`/`dog_bind_agent`/`dog_delegate_agent` 丢弃(DSH 会话绑定专属 / OMP 跑完即返回) |
+| `src/dsh/agentic.ts`(subagents.startContinuable + settlement 轮询) | **无对应** → 模型 `task` 派发 + 结算文件 | **换设计**(§4) |
+| `src/dsh/debug.ts`(`/api/dog/*`) | — | 删,改 TUI |
+| `src/client/*`(React 面板 2241 行) | `ctx.ui` + `renderCall/renderResult` + `/dog` | 重写为 `omp/panel.ts` |
+| 脚本库 `scripts/*.js` | 原样(`pi.exec` 跑) | 搬 |
+| `docs/agent-guide.md`(472 行) | OMP skill(`dog-acceptance-gates`) | 改写 |
+| 存储 `~/.dsh/dog/` | `<项目>/.omp/dog/` | 换位置(项目级,随仓库走) |
+
+---
+
+## 4. 已确认的五个决策
+
+| # | 决策 | 结果 |
+|---|---|---|
+| 1 | **驱动权** | **模型派活 + 扩展定生死**:`dog_run` 只做调度与判据,模型用原生 `task` 派发;扩展是状态与判据的唯一权威 |
+| 2 | **判据内核** | 两类都保留:脚本判据原样(`pi.exec`);agentic 判据保留「instruction + 冻结对象 → 结算文件」契约,执行者换成模型派发的只读 `dog-verifier`;执行叶子用 `task` 的原生 `isolated:true` 隔离 + 自动回并 |
+| 3 | **展示层** | 只做 TUI(状态行 + widget + `/dog` 报告卡) |
+| 4 | **落地形态** | 先本机直装 `~/.omp/agent/extensions/dog/`,跑通再定仓库 |
+| 5 | **存储** | `<项目>/.omp/dog/` |
+
+### 4.1 agentic 判据的最终形状(吸收 task 隔离面之后)
+
+```
+① dog_run {graphId}
+     ├─ 有 agentic 目标缺结算 → 返回 status:"needs_verification" + 每目标一条 brief(不跑引擎)
+     └─ 否则 → 跑引擎:脚本判据 inline;agentic 判据读结算文件
+② 模型把 brief.verifierTask 原文发给 task(agent: dog-verifier, 只读工具 + write)
+③ 子代理写结算文件 → 回到 ①
+```
+
+**机械绑定**(三条全过才认):结算必须绑定 ①`inputSha256`(冻结捕获的字节摘要)②`instructionHash`(判据原文哈希)
+③**mtime 晚于派发请求**。任一不符 = `inconclusive`(绝不 pass)。
+(实现:`omp-dog/omp/kernels.ts` 里三条各有独立的 `inconclusive` 分支;结算文件的形状与三字段校验在 `omp-dog/omp/settlement.ts` 的 `readSettlement`。)
+
+**冻结对象**:派发时把捕获字节**物化**到 `<dogRoot>/dispatches/<requestId>/object/<target>`
+(目录捕获解包成 tar),子代理读的是**引擎判的那份字节**,不是活的工作区。
+
+**信任边界(必须说清)**:结算由子代理写,模型自己也能写文件——**"模型伪造结算"原理上防不住**(DSH 版同样如此)。
+上面三条是**绑定**不是防伪;它保证的是"旧字节/别的判据的判决不可能被复用"。
+
+**判据出处(补记,2026-09-17)**:run 记录里原本没有"谁判的"——DSH 版能把活着的 agent 会话绑定进 `goals[].agentSessions[]`,OMP 没有等价 API。
+现在由适配层补上:agentic 内核**采纳结算的那一刻**,往 `<dogRoot>/verifier-bindings/<digest>.json` 写一条采纳记录(request、settlement、verdict、以及结算自报的 verifier id),
+`dog_ledger` 以 `adoption` 字段读出。该字段是**自报**不是认证身份,与结算本身同一信任等级;写失败不影响判决(只表现为"没有采纳记录")。
+证据:`omp-dog/omp/bindings.ts`(读写真值)+ `omp-dog/omp/kernels.ts`(采纳时写入)+ `omp-dog/omp/ledger.ts`(投影);测试 `omp-dog/test/omp-kernels.spec.ts` 的 "records which verifier reported the verdict it adopted" 与 `omp-dog/test/omp-ledger.spec.ts`;变异攻击第 16 条(`omp/bindings.ts` 读取恒返回 undefined)被该测试接住。
+
+**注意(此处曾写错,已按事实更正)**:扩展**不能像模型那样调用 `task` 并同步拿到它的返回值**——`pi`/`ctx` 没有工具调用面(§2.2 的枚举)。
+`outputSchema` 的结构化结果因此回给**发起调用的模型**,而不是判据插件。
+扩展**可以**用 `pi.on("tool_result", …)` 观测每次工具结果(含 `task` 的),但那是**全局中间件**:它按会话事件流工作、只在本次进程内可见,也没法把结果回灌给已经返回的那次工具调用。
+本移植**故意不依赖**它——判据权威因此建立在磁盘结算文件上:判决只与"冻结字节 + 判据原文 + 派发时序"绑定,与模型在第几轮、进程是否重启过都无关。
+证据:`源码` `src/extensibility/extensions/types.ts` 的 `ToolDefinition.execute` 把结果交给调用方(模型),扩展侧只有 `pi.on` 事件面;`真机` 本会话用 **eval 内核的桥** `await tool.task(...)` 拿到 `{text, details}`——那是 eval 的能力,不是扩展 API。
+
+---
+
+## 5. 反侵入审计(用户提问后逐条核对)
+
+| 用了什么 | 性质 |
+|---|---|
+| `registerTool` / `registerCommand` / `zod` / `exec` / `sendMessage(triggerTurn:false)` / `ctx.ui.*` / `ctx.cwd` / `hasUI` | 全部文档化上层面 |
+| **明确没用** | `pi.pi` 下的 `AgentSession`/`AgentRegistry`/`createAgentSession`(底层)、`ctx.invokeTool`、`ctx.sessionManager` 写面、`concurrency` 透传(非类型化)、HTTP server、后台定时器 |
+
+审计改掉两处:
+
+1. **删掉了 `session_start` 里的孤儿 run 恢复**:同进程多会话(subagent)/多进程同目录时会误杀别人正在跑的 run,
+   且引擎的 `prepareRun → supersedePriorRunningRuns` 已覆盖同图历史 run。现在扩展**加载期零副作用**,只在工具调用与 `/dog` 里碰东西。
+   (复核:`grep -n 'session_start\|pi\.on(' omp-dog/index.ts` → 0 处,加载期只注册工具与命令。)
+2. **`dog_run` 的 approval 从 `write` 改成 `exec`**:它会 `pi.exec` 跑判据脚本,按 OMP 档位定义属代码执行层,标低了会绕过 exec 门禁。
+   (档位定义:`源码` `@oh-my-pi/pi-agent-core@18.2.4` `src/types.ts:941-964`;本仓声明见 `omp-dog/index.ts` 的 `approval: 'exec'`。)
+
+另外按"少占界面/少占提示词"收敛:widget 只在 run 未终结或显式请求时挂;工具面 3 个 essential(`create`/`run`/`status`)+ 4 个 discoverable。
+
+---
+
+## 6. 实施结果(as built)
+
+```
+~/.omp/agent/extensions/dog/
+  index.ts            扩展入口:7 个工具 + /dog 命令 + 面板
+  omp/config.ts       项目级配置(storage/workspace/scripts)
+  omp/kernels.ts      两个判据内核(pi.exec / 结算文件)
+  omp/settlement.ts   派发与结算契约(id 派生、mtime 校验、物化)
+  omp/dispatch.ts     派发前置检查(镜像引擎的继承锚点)
+  omp/panel.ts        状态行/widget/报告投影
+  core/*.ts           原样搬运的 12 个核心文件(3071 行)
+  schemas/schema-0.2/ 5 个 JSON Schema(ajv 校验层)
+  scripts/*.js        判据脚本库(file-non-empty / slop-phrases)
+  agents/dog-verifier.md   只读判据子代理定义
+  skills/dog-acceptance-gates/SKILL.md   产品手册(另装为托管 skill)
+  package.json + node_modules(ajv/ajv-formats)
+```
+
+**类型检查**:`tsc --strict` **0 错误**(命令:本仓 `omp-dog/dev/typecheck.sh`,它 exec `./node_modules/.bin/tsc -p tsconfig.json`;配方见 skill `omp-extension-authoring-facts` §10.7)。
+
+---
+
+## 7. 验证证据(真机)
+
+| 项 | 结果 | 复核位置 / 复现(路径与行号含义见文首「如何复核本文档」) |
+|---|---|---|
+| 扩展自动发现 | 新会话顶层出现 `dog_create`/`dog_run`/`dog_status`;另 4 个挂 `xd://` 设备 ✓ | smoke 会话 `:22`(问「列出 `dog_` 工具」→ 答:3 个 first-class + 4 个 `xd://` 设备)、`:101`(同一结论)。机制:`omp-dog/index.ts` 里 3 个 `loadMode:'essential'` + 4 个 `'discoverable'`;语义见 `源码` `src/tools/essential-tools.ts:41-46` |
+| 脚本判据闭环 | `dog_create → dog_run → dog_status`:`rootState: success`,evidence `{outcome:"object is non-empty",bytes:15}`(15 B = `dev/smoke.sh` 写入的 `printf 'smoke artifact\n'`) ✓ | smoke 会话 `:12`(捕获 15 B、sha256 `40d1d986…`)与 `:18`(`rootState: success` + evidence 原文);脚本库 `omp-dog/scripts/file-non-empty.js`;复现 `omp-dog/dev/smoke.sh` 用例 1(断言 `"rootState": "success"`) |
+| **agentic 判据闭环** | 模型 `task` 派发 `dog-verifier` → 子代理读**冻结副本**、自查 sha256 与绑定值一致 → 写结算 → 引擎判 success(该次会话时间戳 `11:02:05.095Z` → `11:02:30.151Z`,约 25 s) ✓ | smoke 会话 `:30`(返回 `needs_verification` + 冻结对象路径 `<work>/.omp/dog/dispatches/48ecb370…/object/artifact.txt`)与 `:45`(run `e35ef472…` 的 leaf `success`,evidence 复述绑定 sha256);子代理原件 `<smoke 会话>/dog-v1.jsonl`;本仓同类留档 `.omp/dog/dispatches/<requestId>.{request,settlement}.json`(`inputSha256` 两文件相同);复现 `dev/smoke.sh` 用例 2 |
+| **证伪(坏样本)** | 产物不含要求的行 → 子代理判 `fail` → leaf `failure` → root 传播「required non-tolerable child leaf failed」 ✓ | smoke 会话 `:66`(run `f18c38df…`:root `failure` + 原串 reason,leaf evidence 引用冻结 `wrong.txt` 与绑定 sha256);本仓留档 `.omp/dog/dispatches/a1f242f8….settlement.json`(`"state": "fail"`);复现 `dev/smoke.sh` 用例 3(断言 `"rootState": "failure"`) |
+| 继承 | 同图重跑:leaf `inherited`(指向来源 run),证据保留,0 重判 ✓ | smoke 会话 `:74`(第二次跑 `smoke1` → run `a1523daf…`:`leaf.state:"inherited"`、`inheritedFrom:"47d792bb…"`、`dispatch.outstanding:[]`)、`:94`(台账里同一 `inheritedFrom`);引擎侧 `omp-dog/core/engine.ts` 的 `result_inherited` 分支;单测 `omp-dog/test/core.spec.ts` 的 `reuses a prior result when the object and judgment are unchanged (inherited)` |
+| 派发前置 | `dog_run` 在缺结算时返回 `needs_verification` + 完整 brief(不跑引擎、不污染 run) ✓ | smoke 会话 `:30`、`:54` 的返回体只有 `status`/`graphId`/`graphDigest`/`instruction`/`pending[]`,**没有 `runId`**;引擎要到第二次调用才写出 run(`:45`、`:66`);复现见 `dev/smoke.sh` 用例 2/3 的第 (2) 步 |
+| TUI 面板 | 状态行 `dog success ✓↺`、widget(逐节点)、`/dog` 报告卡(逐节点 + 证据)。**状态行与 widget 的真终端帧未留存**(真机画面没有落盘,只有渲染源与报告卡文本可复核) | 渲染源 `omp-dog/omp/panel.ts` 的 `statusText`/`panelLines`/`runReport`(`✓`/`↺` 出自该文件的 `GLYPHS`);报告卡原文在 smoke 会话 `:86`(`customType:"dog.report"`,逐节点 `✓ root success` / `↺ leaf inherited`,与 `:74` 同一 runId)。帧的复现配方:`hub` 起 pty 跑 `omp` → 送一句让 `dog_run` 走通的提示词 → `hub logs` 抓屏,搜状态行 `dog success` 与 widget 的逐节点行 |
+| 台账 | `dog_ledger` 返回判决身份(scriptDigest)、证据、运行时事件(`result_inherited`) ✓ | smoke 会话 `:94` 的返回体:`judgment.scriptDigest: sha256:bdb079d3…`、`evidence:{outcome,bytes}`、`events[0].phase:"result_inherited"`;事件落盘见 `omp-dog/core/storage.ts` 的 `runtime-events/<runId>-<goalId>.jsonl` |
+| 冒烟产物 | 那轮的 `/tmp/dog-smoke/.omp/dog/`(图 3 个、run 若干、捕获与结算齐全);该临时目录现已不在磁盘上 | 路径与 requestId 留在会话原件:`<smoke 会话>/dog-v1.jsonl`、`dog-neg.jsonl`(引用 `dispatches/48ecb370…/object/artifact.txt`、`dispatches/a8b9c10a…/object/wrong.txt`);复现 `omp-dog/dev/smoke.sh`(工作目录 `mktemp -d "${TMPDIR:-/tmp}/omp-dog-smoke-XXXXXX"`,脚本开头打印) |
+
+---
+
+## 8. 移植硬陷阱(踩到会浪费一天)
+
+1. `execute` 参数顺序是 **`(toolCallId, params, signal, onUpdate, ctx)`**——官方示例的顺序是错的。证据:`源码` `src/extensibility/extensions/types.ts:671-677` 的声明;官方反例 `examples/extensions/README.md:95`、`examples/hello/index.ts:11`(写的是 `toolCallId, params, onUpdate, ctx, signal`);`探针` `docs/omp-probes/probe5.ts` 用例 2 按示例顺序编译 → `result5.txt`(第 3 参被契约判为 `AbortSignal | undefined`、第 4 参 `AgentToolUpdateCallback<unknown> | undefined`、第 5 参 `ExtensionContext`)。
+2. **静态** `import "@oh-my-pi/pi-tui"` 可用;动态 `import()` 里**计算出来的** specifier 失败——loader 只重写源码中以字面量出现的 specifier:`源码` `src/extensibility/plugins/legacy-pi-compat.ts:461-475`(引用收集只接受 `StringLiteral`)、`:1110`(`rewriteLegacyExtensionSource`)。证据:`探针` `docs/omp-probes/probe4.ts`(静态)→ `result4.json` 的 `canConstruct:"ok"`;`探针` `docs/omp-probes/index.ts`(变量 specifier 动态 import 四个包)→ `result.json` 中 `import:@oh-my-pi/pi-tui` 等四条全是 `ERR: ResolveMessage: Cannot find package …`。字面量形式的动态 import 未单独测。`[推断]` 走同一重写路径,应当可用。
+3. `loadMode` 默认 `discoverable` → 工具被移出顶层 schema、挂 `xd://` 或走 BM25 工具搜索;要顶层必须 `essential`。证据:`源码` `@oh-my-pi/pi-agent-core@18.2.4` `src/types.ts:934-939`(`ToolLoadMode` 的语义注释)、`src/extensibility/extensions/types.ts:647-648`(扩展工具默认 `discoverable`)、`src/tools/essential-tools.ts:41-46`(`defaultLoadModeForToolName`:显式声明优先,其余一律 `discoverable`);本仓落地口径见 §7 首行。
+4. `pi.zod` 的类型推断传不到 `parameters` → execute 的 `params` 必须手写注解。证据:`源码` `src/extensibility/extensions/types.ts:640-641`(`parameters: TParams`,注释写 "Zod, or TypeBox for legacy/extension compat";`TParams extends TSchema` 是 omptype/TypeBox 的约束)与 `:1252-1253`(`zod: typeof zod`,来自 `@oh-my-pi/omptype/zod`);`探针` `docs/omp-probes/probe5.ts` 用例 1 → `result5.txt`(tsc:`Type 'unknown' is not assignable to type '1'`,即 `params` 推成 `unknown`);本仓因而已在每个 `execute` 上手写 `params: { … }`(`omp-dog/index.ts`)。
+5. `AgentToolResult.content` 是可变数组;`details` 只写有值的键。证据:`源码` `@oh-my-pi/pi-agent-core@18.2.4` `src/types.ts:900-904`(`content: (TextContent | ImageContent)[]`,非 `readonly`;`details?: T`),宿主在 `tool_result` 事件里整块替换 `content`/`details`(`src/extensibility/extensions/runner.ts:1447-1452`);本仓的写入纪律见 `omp-dog/index.ts` 的 `...(x === undefined ? {} : { … })` 与 `omp-dog/core/verifiers.ts:75-78`——宿主侧未见对 `undefined` 值的校验,这一条是本仓约束,不是 OMP 硬规则。`[推断]`
+6. 扩展包内 `skills/` 不被发现(要装托管 skill)。证据同 §2.2。
+7. 无热重载(证据同 §2.2);`-e` 与自动发现会重复命中,测试时别混用。`[推断]` 后半句由加载路径推出(`-e` 与 `discoverExtensionPaths` 两条来源合并),未单独设计实验区分。
+8. `tar` 是外部依赖(捕获目录、物化对象都用它):`omp-dog/core/storage.ts` 的目录捕获 `execFileSync('tar', ['-C', root, '-cf', '-', target])`、`omp-dog/omp/dispatch.ts` 的 `pi.exec('tar', ['-xf', archive, '-C', root])`;与 DSH 版一致。
+
+---
+
+## 9. 待你定的两件事
+
+1. **仓库形态**:现在装在本机(自动生效)。要落成仓库可选:(a) 新仓 `omp-dog`(core 从 dsh-dog 搬,两产品并列) / (b) dsh-dog 单仓双宿主 / (c) 就停在本机直装。
+2. **旧 skill 去留**:托管库里还留着 DSH 版的 `dog-v02-agentic-ci`(它的工具名/流程是 DSH 的,在 OMP 会话里会误导)。是把它退役(归档),还是保留给 DSH 会话用?
+
+---
+
+## 10. 明确不做的事
+
+- 不碰 `pi.pi` 下的内部类;不声明 `concurrency`;不起 HTTP 面板;不在加载期做任何有副作用的动作。
+- 不为移植重写 `src/core`(零依赖分层是这次移植最大的红利)。
+- 不改 OMP 源码、不动 `~/.omp/agent/config.yml` 既有配置。

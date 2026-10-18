@@ -242,17 +242,20 @@ once. File-target goals are unaffected and keep inheriting.
 
 ```bash
 bun run check   # oxlint + oxfmt --check + tsc --strict + vitest
-bun run smoke   # end-to-end against a throwaway project (two model turns)
+bun run smoke   # end-to-end against a throwaway project (four model turns)
 ```
 
-`smoke` runs four cases — script kernel, agentic kernel through a real verifier session,
-inheritance on re-run, and a falsification case that must fail the root — and asserts on
-the engine's own persisted report, never on the model's prose.
+`smoke` runs the all-programmatic rejection, the agentic kernel through a real verifier
+session, inheritance on re-run, a falsification case that must fail the root, a directory
+target, and a git target. It asserts on the engine's own persisted report, never on the
+model's prose.
 
 ## Layout
 
 ```
 cli.ts              entry: create / run / status / host
+GROUND-TRUTH.md     user ground truth and the approved design, with sources
+ground-truth/       verbatim source archive (user inputs, v0.9 architecture, port record)
 studio/             the visual graph editor (Drawflow canvas + a local server)
 omp/                OMP-facing adapter: rpc client, verifier kernel, host session, report
 core/               engine: graph parsing, capture, scheduling, composition, inheritance
