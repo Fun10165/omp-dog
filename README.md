@@ -150,8 +150,8 @@ the session's own; the engine binds it to the bytes and the goal it was issued f
 ```
 
 - `leaf` = one verifier; `composite` = a `completion` expression over its children
-  (`ref` / `all` / `any` / `not` / `atLeast`) plus an optional **whole-object assertion**
-  that runs after the subtree settles and can only *demote* the result.
+  (`ref` / `all` / `any` / `not` / `atLeast`) plus an optional, recommended
+  **whole-object assertion** that runs after the subtree settles and can only *demote* the result.
 - `contains` carries `required`, `failure` (`fatal` / `tolerable` / `degrade`) and
   `degradeTo`; failures propagate upward until a relation tolerates them.
 - `dependsOn` reads "{source} waits for {target}": a scheduling gate, nothing more.

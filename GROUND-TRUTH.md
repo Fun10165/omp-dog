@@ -122,7 +122,7 @@ ompsess find "OMP|非插件|rpc|整体断言" <session> --max-chars 220
 | 2026-08-19 | 判据与证据 | verifier 攻击每个节点 | 证据绑定；原子化检查；硬约束与软目标 | `[U:01a018fd/2026-08-19 16:39]` |
 | 2026-08-22→23 | 协议 | v0.2：节点只有 `kind/title/constraint/completion`，没有 `target` | v0.9：`target`、捕获、两种判据、失败边 | `ground-truth/graph-history.md`；`architecture-0.9.md` |
 | 2026-08-23 | 根目标范围 | 根目标写具体细节 | 根目标是项目级目标，已经被拆解；不要塞细枝末节 | `[U:01a018fd/2026-08-23]` |
-| 2026-08-23 | 整体断言 | 中继节点不做断言 | 用户要求 composite 也做断言；v0.9 定稿写成**可选** | `[U:01a018fd/2026-08-23 21:11]`；`architecture-0.9.md`；**待确认** |
+| 2026-08-23 | 整体断言 | 中继节点不做断言 | 用户要求 composite 也做断言；v0.9 定稿写成**可选**；2026-10-18 用户确认：**可选，但鼓励写** | `[U:01a018fd/2026-08-23 21:11]`；`architecture-0.9.md`；2026-10-18 确认 |
 | 2026-08-24 | `dependsOn` | 成功门禁；一次性 latch；`blocked` 无法释放的状态 | 完成门禁：任意终态即可释放；等待方可重查 | `[U:01a018fd/2026-08-24]`；`ground-truth/CHANGELOG.md` v1.2.0 |
 | 2026-09-17 | 平台 | DSH / Cordis 插件 | 迁移到 OMP；只用文档化、非侵入 API | `[U:01a018fd/2026-09-17 18:37/18:59]` |
 | 2026-09-17 | 仓库与旧 skill | `dog-v02-agentic-ci` | 落成新仓库；旧 skill 归档 | `[U:01a018fd/2026-09-17 19:08]` |
@@ -359,6 +359,8 @@ ompsess find "OMP|非插件|rpc|整体断言" <session> --max-chars 220
 >
 > - **没有** verifier.id/verifierParams/evidenceSchemaId/allowedTools/grounding 字段。
 
+2026-10-18 用户确认：整体断言**可选，但鼓励最好写**。
+
 ### 5.3 捕获与执行
 
 > **捕获(dog_create 时刻)**
@@ -462,15 +464,27 @@ ompsess find "OMP|非插件|rpc|整体断言" <session> --max-chars 220
 
 ### 7.1 待确认
 
-| 主题 | 冲突 | 当前实现 | 需要你确认 |
+| 主题 | 冲突或含义 | 当前实现 | 需要你确认 |
 |---|---|---|---|
-| composite 整体断言 | 2026-08-23 原话“我不是说composite也要做断言？”；v0.9 定稿写“composite 可选整体断言” | `verifier` 可选 | 整体断言是必填还是可选？ |
-| `infeasible` 根终态 | v0.9 定稿列了 6 个根终态；代码类型里有 `infeasible`，但没有产生路径 | 不会产生 | 删除这个类型成员，还是保留为预留值？ |
-| git 冻结 | 你建议“用omp的wt CoW复制来搞”；最终实现用 `git archive` 物化 commit | `git archive` | 这个实现选择是否符合你的意图？ |
-| `soft` 约束 | 你同意“硬约束和软目标”的区分；最终实现里非根 `soft` 只产生告警，不改变组合结果 | 只告警 | 只告警是否是你要的语义？ |
+| `infeasible` 根终态 | 旧 `SPEC.md` 的定义是“the declared conditions cannot be met under available artifacts or capabilities”；当前代码类型里有，但没有产生路径 | 不会产生 | 删除这个类型成员，还是保留为预留值？ |
+| git 冻结 | 你建议“用omp的wt CoW复制来搞”；最终实现用 `git archive` 物化 commit | `git archive`；使用位置见下 | 这个实现选择是否符合你的意图？ |
+
+git 目标当前的使用位置：
+
+- 图协议：`core/model.ts` 的 `TargetSpec`、`core/graph.ts` 的解析；
+- 捕获：`core/storage.ts` 的 `captureGitTarget`，用 `git archive` 物化 commit，记录 `form:"git"`、`git:<commit>[:<path>]` 和 `{ref, commit, path}`；
+- 报告：`omp/report.ts` 输出 `git:<ref>[:<path>]`；
+- 测试：`test/capture.spec.ts` 覆盖 commit 捕获、子树、未提交改动不移动锚点、解析不到的 ref、非 git 仓库；
+- 画布：`test/studio.spec.ts` 覆盖 git 目标的往返；
+- 冒烟：`dev/smoke.sh` 的 case 6；
+- 示例图：当前 `examples/` 里没有使用 git 目标的图。
+
+`omp wt CoW` 在当前实现里没有被使用。
 
 ### 7.2 已解决的口径冲突
 
+- **composite 整体断言**：2026-10-18 用户确认：可选，但鼓励最好写。当前实现按可选，skill 和 README 已写成“可选，建议写”。
+- **非根 `soft`**：2026-10-18 用户确认：只告警可以。当前实现按只告警，不改变组合结果。
 - **`dependsOn`**：旧实现把依赖当成成功门禁，并留下 `blocked` 无法释放的状态；v1.2.0 改成完成门禁（任意终态），等待方可重查。当前 README 写“scheduling gate, nothing more”。
 - **`completion` 推导**：旧 skill / README 写“按画布上下顺序推导”；实际实现是子节点集合 → `all(ref …)`，顺序只影响数组写法。当前文档已按实现改正。
 - **`missing` 状态**：旧 README 写“解析不到的 git ref 结算为 missing”；实际是捕获对象 `exists:false` + 摘要前缀 `missing:`，目标由判据结算。

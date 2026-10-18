@@ -77,7 +77,7 @@ omp-dog host --project . --model <m>          # 起一个会话,并在会话里�
   (文件,或目录→引擎冻结成一棵克隆树交给验证会话);也可以写 `{"kind":"git","ref":"HEAD"}` 判某个提交的树
   (可选 `"path":"src/lib"` 只看子树),此时**未提交的改动不参与**,身份就是那个 commit。`verifier` 必填。
 - `composite`:`{kind, title, constraint, target, completion, verifier?}` — `completion` 组合子目标;
-  可选的 `verifier` 是**整体断言**(子树全结算后再判一次,**只降不升**)。
+  可选的 `verifier` 是**整体断言**(建议写;子树全结算后再判一次,**只降不升**)。
 
 约束只有 `hard` / `soft`;只有根节点的 `hard` 会被强制执行,非根 `soft` 只产生告警,不改变组合结果。
 
