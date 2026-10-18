@@ -97,7 +97,7 @@ describe("agentic kernel", () => {
 		const written = JSON.parse(await readFile(record, "utf8")) as { argv: string[]; cwd: string; prompt: string };
 		expect(written.cwd).toBe(await realpath(root));
 		for (const flag of ["--no-extensions", "--no-skills", "--no-ui"]) expect(written.argv).toContain(flag);
-		expect(written.argv[written.argv.indexOf("--tools") + 1]).toBe("read,grep,glob,find");
+		expect(written.argv[written.argv.indexOf("--tools") + 1]).toBe("read,grep,glob");
 		expect(written.argv[written.argv.indexOf("--session-dir") + 1]).toBe(join(sessionRoot, "run-2", "leaf"));
 		const systemPrompt = written.argv[written.argv.indexOf("--append-system-prompt") + 1];
 		expect(systemPrompt).toContain("DoG verifier");

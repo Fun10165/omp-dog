@@ -12,9 +12,13 @@ import type { DogConfig } from "../core/model.ts";
  * `OMP_DOG_VERIFIER_TOOLS=read,grep,glob,find`. */
 export const VERIFIER_TOOLS: readonly string[] = (() => {
 	const fromEnv = process.env.OMP_DOG_VERIFIER_TOOLS;
-	const parsed = fromEnv === undefined
-		? []
-		: fromEnv.split(",").map((name) => name.trim()).filter((name) => name.length > 0);
+	const parsed =
+		fromEnv === undefined
+			? []
+			: fromEnv
+					.split(",")
+					.map((name) => name.trim())
+					.filter((name) => name.length > 0);
 	return parsed.length > 0 ? parsed : ["read", "grep", "glob"];
 })();
 
