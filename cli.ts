@@ -36,7 +36,7 @@ Usage:
   omp-dog run <graph-id>               judge the latest revision, print the report
   omp-dog status <run-id|graph-id>     read one run record
   omp-dog host                         start an OMP session whose DoG tools this process serves
-  omp-dog ddog <init|status|feedback|run>   dynamic DoG (see cli-ddog.ts)
+  omp-dog ddog <init|status|expand|run>   dynamic DoG (see cli-ddog.ts)
 
 Options:
   --project <dir>      project directory (default: the current directory)

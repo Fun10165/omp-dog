@@ -36,9 +36,9 @@ Agile loop: init -> expand -> run -> expand on newly promoted parents.
 
 Options:
   --project <dir>      project directory (default: the current directory)
-  --input <file>       requirement file (init) or failure case file (feedback)
-  --parent <id>        parent node id (feedback)
-  --source <kind>      production or simulation (feedback)
+  --input <file>       requirement file (init) or failure case file (expand)
+  --parent <id>        parent node id (expand)
+  --source <kind>      production or simulation (expand)
   --omp <path>         omp executable (default: $OMP_BIN, then "omp")
   --model <model>      model for agent sessions
   --thinking <level>   thinking level for agent sessions

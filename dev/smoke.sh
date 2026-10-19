@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # End-to-end smoke against a throwaway project.
 #
-# Four cases: the script kernel, the agentic kernel (a real `omp --mode rpc`
-# verifier session decides and reports over RPC), a falsification case that must
-# fail, and inheritance on re-run. Assertions read the engine's own persisted
-# report (stdout JSON + <work>/.omp/dog/runs/*.json), never the model's prose.
+# Cases 0-6: CLI load, all-programmatic rejection, the agentic kernel (a real
+# `omp --mode rpc` verifier session decides and reports over RPC), inheritance,
+# a falsification case that must fail, a directory target, and a git target.
+# Assertions read the engine's own persisted report
+# (stdout JSON + <work>/.omp/dog/runs/*.json), never the model's prose.
 #
 # Costs four short model turns (cases 2, 4, 5, 6); re-runs inherit. Usage: dev/smoke.sh [model]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 model="${1:-deepseek/deepseek-flash}"
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/omp-dog-smoke-XXXXXX")
+mkdir -p .dog-test
+work=$(mktemp -d "$(pwd)/.dog-test/smoke-XXXXXX")
 printf 'smoke artifact\n' > "$work/artifact.txt"
 printf 'this file deliberately does not contain the required line\n' > "$work/wrong.txt"
 
