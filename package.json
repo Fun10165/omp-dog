@@ -10,8 +10,8 @@
 	},
 	"scripts": {
 		"lint": "oxlint .",
-		"fmt": "oxfmt cli.ts omp core studio test examples",
-		"fmt:check": "oxfmt --check cli.ts omp core studio test examples",
+		"fmt": "oxfmt cli.ts cli-ddog.ts ddog omp core studio test examples",
+		"fmt:check": "oxfmt --check cli.ts cli-ddog.ts ddog omp core studio test examples",
 		"typecheck": "tsc -p tsconfig.json",
 		"test": "vitest run",
 		"check": "bun run lint && bun run fmt:check && bun run typecheck && bun run test",

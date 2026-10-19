@@ -10,6 +10,7 @@
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { mainDdog } from "./cli-ddog.ts";
 import type { DogRun } from "./core/model.ts";
 import type { DogRepository } from "./core/storage.ts";
 import { resolveOmpBin } from "./omp/config.ts";
@@ -35,6 +36,7 @@ Usage:
   omp-dog run <graph-id>               judge the latest revision, print the report
   omp-dog status <run-id|graph-id>     read one run record
   omp-dog host                         start an OMP session whose DoG tools this process serves
+  omp-dog ddog <init|status|feedback|run>   dynamic DoG (see cli-ddog.ts)
 
 Options:
   --project <dir>      project directory (default: the current directory)
@@ -55,6 +57,7 @@ async function main(argv: readonly string[]): Promise<number> {
 		process.stdout.write(`${USAGE}\n`);
 		return command === undefined ? 2 : 0;
 	}
+	if (command === "ddog") return mainDdog(args);
 	const parsed = parseArgs(args);
 	if (parsed instanceof Error) {
 		process.stderr.write(`${parsed.message}\n\n${USAGE}\n`);

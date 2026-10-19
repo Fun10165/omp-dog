@@ -13,6 +13,6 @@
 	"noUnusedParameters": true,
 	"noFallthroughCasesInSwitch": true
   },
-  "include": ["cli.ts", "omp/**/*.ts", "core/**/*.ts", "studio/**/*.ts", "test/**/*.ts"],
+  "include": ["cli.ts", "cli-ddog.ts", "ddog/**/*.ts", "omp/**/*.ts", "core/**/*.ts", "studio/**/*.ts", "test/**/*.ts"],
   "exclude": ["node_modules"]
 }
