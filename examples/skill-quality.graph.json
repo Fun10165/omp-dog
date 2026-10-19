@@ -1,0 +1,714 @@
+{
+	"schemaVersion": "0.9",
+	"id": "skill-quality",
+	"root": "root",
+	"background": {
+		"general": "skill-quality.general.md",
+		"specific": "skill-quality.specific.md"
+	},
+	"nodes": {
+		"root": {
+			"kind": "composite",
+			"title": "Skill 编写质量门禁",
+			"constraint": "hard",
+			"target": "skill",
+			"completion": {
+				"op": "all",
+				"items": [
+					{
+						"op": "ref",
+						"id": "routing"
+					},
+					{
+						"op": "ref",
+						"id": "single-truth"
+					},
+					{
+						"op": "ref",
+						"id": "context-independent"
+					},
+					{
+						"op": "ref",
+						"id": "progressive-disclosure"
+					},
+					{
+						"op": "ref",
+						"id": "evidence"
+					}
+				]
+			},
+			"verifier": {
+				"mode": "agentic",
+				"goal": "这个 skill 作为一个可交付的编写规范成立：它值得被安装，也不会在不该触发的时候触发。"
+			}
+		},
+		"routing": {
+			"kind": "composite",
+			"title": "触发与范围",
+			"constraint": "hard",
+			"target": "skill",
+			"completion": {
+				"op": "all",
+				"items": [
+					{
+						"op": "ref",
+						"id": "routing-recall"
+					},
+					{
+						"op": "ref",
+						"id": "routing-scope"
+					}
+				]
+			}
+		},
+		"routing-recall": {
+			"kind": "leaf",
+			"title": "目标任务会触发",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "没有对话历史的 agent 在这个 skill 的目标任务上会选中它。"
+			}
+		},
+		"routing-scope": {
+			"kind": "leaf",
+			"title": "相邻任务不误选",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "没有对话历史的 agent 在相邻但不同的任务上不会误选这个 skill。"
+			}
+		},
+		"single-truth": {
+			"kind": "composite",
+			"title": "单一真相",
+			"constraint": "hard",
+			"target": "skill",
+			"completion": {
+				"op": "all",
+				"items": [
+					{
+						"op": "ref",
+						"id": "single-authority"
+					},
+					{
+						"op": "ref",
+						"id": "rule-conflict"
+					},
+					{
+						"op": "ref",
+						"id": "consistent-terminology"
+					}
+				]
+			}
+		},
+		"single-authority": {
+			"kind": "leaf",
+			"title": "一个事实一个来源",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "同一个事实在 SKILL.md 和 references/ 里只有一个权威来源。"
+			}
+		},
+		"rule-conflict": {
+			"kind": "leaf",
+			"title": "规则互不冲突",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "没有两条规则对同一情况给出不同要求。"
+			}
+		},
+		"consistent-terminology": {
+			"kind": "leaf",
+			"title": "术语前后一致",
+			"constraint": "soft",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "同一个概念在全文只用一个词，没有同义词轮换。"
+			}
+		},
+		"context-independent": {
+			"kind": "composite",
+			"title": "脱离作者上下文",
+			"constraint": "hard",
+			"target": "skill",
+			"completion": {
+				"op": "all",
+				"items": [
+					{
+						"op": "ref",
+						"id": "no-chat-quote"
+					},
+					{
+						"op": "ref",
+						"id": "no-absolute-paths"
+					},
+					{
+						"op": "ref",
+						"id": "no-uncommitted-files"
+					},
+					{
+						"op": "ref",
+						"id": "no-session-state"
+					},
+					{
+						"op": "ref",
+						"id": "no-time-sensitive-content"
+					},
+					{
+						"op": "ref",
+						"id": "fresh-agent-executable"
+					}
+				]
+			}
+		},
+		"no-chat-quote": {
+			"kind": "leaf",
+			"title": "不依赖目录外聊天记录",
+			"constraint": "soft",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "SKILL.md 和 references/ 里没有指向一个不在这个目录中的聊天记录；引用用户原话时，原话本身已经写在这个目录里。"
+			}
+		},
+		"no-absolute-paths": {
+			"kind": "leaf",
+			"title": "没有本地绝对路径",
+			"constraint": "soft",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "SKILL.md 和 references/ 里没有本地绝对路径。"
+			}
+		},
+		"no-uncommitted-files": {
+			"kind": "leaf",
+			"title": "不依赖未提交文件",
+			"constraint": "soft",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "SKILL.md 和 references/ 里没有依赖一个不在这个目录中的未提交文件；需要的文件已经包含在这个目录里。"
+			}
+		},
+		"no-session-state": {
+			"kind": "leaf",
+			"title": "不依赖会话状态",
+			"constraint": "soft",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "SKILL.md 和 references/ 里没有依赖一个不在这个目录中的会话状态；需要的状态已经写在这个目录里。"
+			}
+		},
+		"no-time-sensitive-content": {
+			"kind": "leaf",
+			"title": "内容不随时间过期",
+			"constraint": "soft",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "SKILL.md 和 references/ 里没有日期、版本号、最新、截至某时这类会过期的表述。"
+			}
+		},
+		"fresh-agent-executable": {
+			"kind": "leaf",
+			"title": "新 agent 能执行",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "只拿到这个目录的新 agent 能按说明执行。"
+			}
+		},
+		"progressive-disclosure": {
+			"kind": "composite",
+			"title": "抽象与表达",
+			"constraint": "hard",
+			"target": "skill",
+			"completion": {
+				"op": "all",
+				"items": [
+					{
+						"op": "ref",
+						"id": "no-repeated-rules"
+					},
+					{
+						"op": "ref",
+						"id": "sections-add-new-content"
+					},
+					{
+						"op": "ref",
+						"id": "core-rules-in-body"
+					},
+					{
+						"op": "ref",
+						"id": "examples-in-references"
+					},
+					{
+						"op": "ref",
+						"id": "local-facts-present"
+					},
+					{
+						"op": "ref",
+						"id": "no-generic-tutorial"
+					},
+					{
+						"op": "ref",
+						"id": "fragile-steps-exact"
+					},
+					{
+						"op": "ref",
+						"id": "open-tasks-no-fixed-steps"
+					},
+					{
+						"op": "ref",
+						"id": "open-tasks-give-criteria"
+					}
+				]
+			}
+		},
+		"no-repeated-rules": {
+			"kind": "leaf",
+			"title": "正文不重复规则",
+			"constraint": "soft",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "正文没有为了篇幅重复同一条规则。"
+			}
+		},
+		"sections-add-new-content": {
+			"kind": "leaf",
+			"title": "每节都有新内容",
+			"constraint": "soft",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "正文每一节都在展开不同的规则或证据。"
+			}
+		},
+		"core-rules-in-body": {
+			"kind": "leaf",
+			"title": "核心规则在正文",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "核心规则在 SKILL.md 正文里。"
+			}
+		},
+		"examples-in-references": {
+			"kind": "leaf",
+			"title": "示例在引用里",
+			"constraint": "soft",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "示例、长表格、背景材料在 references/ 里。"
+			}
+		},
+		"local-facts-present": {
+			"kind": "leaf",
+			"title": "每段有局部知识",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "每个段落都包含 LLM 不能从通用知识推断的内容。"
+			}
+		},
+		"no-generic-tutorial": {
+			"kind": "leaf",
+			"title": "没有模型已熟练的教程",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "SKILL.md 和 references/ 里没有 LLM 已经很熟练的知识的教程或背景解释；这类内容会占用 token 而不改变行为。"
+			}
+		},
+		"fragile-steps-exact": {
+			"kind": "leaf",
+			"title": "脆弱步骤写精确",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "脆弱、步骤唯一的操作在正文里固定了唯一正确顺序，没有留出会被误解的自由度。"
+			}
+		},
+		"open-tasks-no-fixed-steps": {
+			"kind": "leaf",
+			"title": "开放任务不写死步骤",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "开放任务没有固定的逐步指令。"
+			}
+		},
+		"open-tasks-give-criteria": {
+			"kind": "leaf",
+			"title": "开放任务给判断标准",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "开放任务在正文里给出了判断标准与方向。"
+			}
+		},
+		"evidence": {
+			"kind": "composite",
+			"title": "相对基线的收益",
+			"constraint": "hard",
+			"target": "skill",
+			"completion": {
+				"op": "all",
+				"items": [
+					{
+						"op": "ref",
+						"id": "eval-tasks-cover"
+					},
+					{
+						"op": "ref",
+						"id": "eval-assertions-map"
+					},
+					{
+						"op": "ref",
+						"id": "benchmark-discrimination"
+					},
+					{
+						"op": "ref",
+						"id": "benchmark-repeats"
+					},
+					{
+						"op": "ref",
+						"id": "ci-reported"
+					},
+					{
+						"op": "ref",
+						"id": "ci-excludes-zero"
+					},
+					{
+						"op": "ref",
+						"id": "benchmark-effect"
+					},
+					{
+						"op": "ref",
+						"id": "token-budget"
+					},
+					{
+						"op": "ref",
+						"id": "time-budget"
+					}
+				]
+			}
+		},
+		"eval-tasks-cover": {
+			"kind": "leaf",
+			"title": "任务覆盖触发场景",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "evals/evals.json 的任务覆盖这个 skill 的主要触发场景。"
+			}
+		},
+		"eval-assertions-map": {
+			"kind": "leaf",
+			"title": "断言对应收益",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "evals/evals.json 的断言对应 skill 声称的收益。"
+			}
+		},
+		"benchmark-discrimination": {
+			"kind": "leaf",
+			"title": "评测能区分基线",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "评测结果能看出 with-skill 与 baseline 的差别，而不是两边都通过。"
+			}
+		},
+		"benchmark-repeats": {
+			"kind": "leaf",
+			"title": "重复次数达到门槛",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "评测的重复次数达到 specific.md 写明的下限；没有写明下限时判 inconclusive。"
+			}
+		},
+		"ci-reported": {
+			"kind": "leaf",
+			"title": "报告不确定性",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "评测报告了收益的不确定性范围。"
+			}
+		},
+		"ci-excludes-zero": {
+			"kind": "leaf",
+			"title": "收益不是噪声",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "不确定性范围表明观测到的收益不是噪声。"
+			}
+		},
+		"benchmark-effect": {
+			"kind": "leaf",
+			"title": "报告收益大小",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "评测报告了收益的大小，而不只是方向。"
+			}
+		},
+		"token-budget": {
+			"kind": "leaf",
+			"title": "token 成本在门槛内",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "token 增量在 specific.md 写明的门槛内；没有写明门槛时判 inconclusive。"
+			}
+		},
+		"time-budget": {
+			"kind": "leaf",
+			"title": "时间成本在门槛内",
+			"constraint": "hard",
+			"target": "skill",
+			"verifier": {
+				"mode": "agentic",
+				"goal": "时间增量在 specific.md 写明的门槛内；没有写明门槛时判 inconclusive。"
+			}
+		}
+	},
+	"contains": [
+		{
+			"parent": "root",
+			"child": "routing",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "root",
+			"child": "single-truth",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "root",
+			"child": "context-independent",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "root",
+			"child": "progressive-disclosure",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "root",
+			"child": "evidence",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "routing",
+			"child": "routing-recall",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "routing",
+			"child": "routing-scope",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "single-truth",
+			"child": "single-authority",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "single-truth",
+			"child": "rule-conflict",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "single-truth",
+			"child": "consistent-terminology",
+			"required": true,
+			"failure": "tolerable"
+		},
+		{
+			"parent": "context-independent",
+			"child": "no-chat-quote",
+			"required": true,
+			"failure": "tolerable"
+		},
+		{
+			"parent": "context-independent",
+			"child": "no-absolute-paths",
+			"required": true,
+			"failure": "tolerable"
+		},
+		{
+			"parent": "context-independent",
+			"child": "no-uncommitted-files",
+			"required": true,
+			"failure": "tolerable"
+		},
+		{
+			"parent": "context-independent",
+			"child": "no-session-state",
+			"required": true,
+			"failure": "tolerable"
+		},
+		{
+			"parent": "context-independent",
+			"child": "no-time-sensitive-content",
+			"required": true,
+			"failure": "tolerable"
+		},
+		{
+			"parent": "context-independent",
+			"child": "fresh-agent-executable",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "progressive-disclosure",
+			"child": "no-repeated-rules",
+			"required": true,
+			"failure": "tolerable"
+		},
+		{
+			"parent": "progressive-disclosure",
+			"child": "sections-add-new-content",
+			"required": true,
+			"failure": "tolerable"
+		},
+		{
+			"parent": "progressive-disclosure",
+			"child": "core-rules-in-body",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "progressive-disclosure",
+			"child": "examples-in-references",
+			"required": true,
+			"failure": "tolerable"
+		},
+		{
+			"parent": "progressive-disclosure",
+			"child": "local-facts-present",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "progressive-disclosure",
+			"child": "no-generic-tutorial",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "progressive-disclosure",
+			"child": "fragile-steps-exact",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "progressive-disclosure",
+			"child": "open-tasks-no-fixed-steps",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "progressive-disclosure",
+			"child": "open-tasks-give-criteria",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "evidence",
+			"child": "eval-tasks-cover",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "evidence",
+			"child": "eval-assertions-map",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "evidence",
+			"child": "benchmark-discrimination",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "evidence",
+			"child": "benchmark-repeats",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "evidence",
+			"child": "ci-reported",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "evidence",
+			"child": "ci-excludes-zero",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "evidence",
+			"child": "benchmark-effect",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "evidence",
+			"child": "token-budget",
+			"required": true,
+			"failure": "fatal"
+		},
+		{
+			"parent": "evidence",
+			"child": "time-budget",
+			"required": true,
+			"failure": "fatal"
+		}
+	],
+	"dependsOn": []
+}

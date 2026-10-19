@@ -55,7 +55,7 @@ omp-dog run do-dog-genesis --project .     # 14 条判据 = 14 个验证会话�
 - **五条一级性质**:主张(那个被传出去的判断本身)、依据(为什么它可以被相信)、不失真(材料与真相之间没有系统性偏移)、记录(别人能不能自己重做)、接收(读者能不能取走);共 41 个节点,其中 28 片是可独立判定的叶子。
 - **失败严格度**:主张、依据、不失真、记录四组任一叶子失败即致命;接收组及其叶子标 `tolerable`(降级为 `partial_success`,如实记录,不静默通过)。
 - **判据来源**:Nature 编辑标准与报告标准(期刊口径)、NeurIPS 检查清单与 ICLR/ICML 审稿指引(会议口径,本图未采用)、三篇代表作(DeepSeek-R1 的 Nature 正式版、GPT-3、Attention Is All You Need)。
-- 这套写法的完整方法(公理、失败方式递归、四个问题、划分法、防错放检验)见 [`skills/dog-graph-authoring/SKILL.md`](../skills/dog-graph-authoring/SKILL.md);该图已经三轮元图 (`do-dog-genesis`) 验收,结果记在那份技能的「实证」一节。
+- 这套写法的完整方法(公理、失败方式递归、四个问题、划分法、防错放检验)见 [`DOG-TRUTH.md`](../DOG-TRUTH.md) 的“设计：DoG 图写作方法”。
 
 ## 怎么跑
 
@@ -77,3 +77,22 @@ cd <项目目录>
 - **子树失败**:composite **跳过**自己的整体断言,原因定位到具体子项。
 - **判不了**:`needs_human`(根为 `needs_replan`)——这是设计内的诚实,不是失败。
 - **超时或没交判决**:同样落 `inconclusive → needs_human`,绝不通过。
+
+## 6. `skill-quality.graph.json` — skill 编写质量门禁
+
+对象是一个 skill 目录（默认 `skill/`）。五条质量轴：触发与范围、单一真相、脱离作者上下文、分层与长度、相对基线的收益。
+
+- 每个质量轴下面把确定性检查放进 `scripts/`，语义判断放进 agentic 叶子。
+- 确定性检查（frontmatter、行数、绝对路径、凭据与高熵 token、引用直连/嵌套、引用用途与读取时机、超长示例、evals 存在性）由 `scripts/skill-*.js` 在 `omp-dog create` 之前单独运行；本图只做语义判断。
+
+用法：
+
+```bash
+# 把 skill 放进 skill/，把 skill-quality.general.md 和 skill-quality.specific.md 复制到项目根目录
+omp-dog create <repo>/examples/skill-quality.graph.json --project .
+omp-dog run skill-quality --project .
+```
+
+`benchmark.json` 由 `skill-creator` 的评测流程产生；没有它，`evidence` 组无法通过。
+
+`skill-quality.specific.md` 里要填目标任务、目标模型和门槛（token、时间、重复次数下限）；没有门槛时对应判据判 inconclusive。正文行数由 `structure-scan` 报告 500 行警告。
