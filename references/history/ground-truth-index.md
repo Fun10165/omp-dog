@@ -1,9 +1,7 @@
 # Ground-truth sources
 
-This directory preserves the material behind [GROUND-TRUTH.md](../GROUND-TRUTH.md).
-Everything here is a historical source, not an executable contract. The current
-implementation contract lives in `../README.md`, `../skills/omp-dog-skill/SKILL.md`,
-and the code under `../core`, `../omp`, `../studio`.
+This directory preserves the material behind [GROUND-TRUTH.md](GROUND-TRUTH.md).
+Everything here is a historical source, not an executable contract.
 
 ## Files
 
@@ -41,5 +39,5 @@ It is a superset without the Markdown file's de-duplication, so the Markdown fil
 is the canonical verbatim extraction.
 
 `USER-INPUTS.md` also contains non-DoG material (the greedy-chain work). Use
-[GROUND-TRUTH.md](../GROUND-TRUTH.md) for the DoG-specific subset and for
+[GROUND-TRUTH.md](GROUND-TRUTH.md) for the DoG-specific subset and for
 the distinction between user ground truth, approved design, and implementation.
