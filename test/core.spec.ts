@@ -441,10 +441,17 @@ describe("engine", () => {
 		const root = await fixtureRoot();
 		let inFlight = 0;
 		let peak = 0;
+		// 闸门：两个验证器同时在飞时才放行。用固定睡眠判断重叠会受冻结耗时波动影响，
+		// 时快时慢都会让这条测试偶发失败；这里改成互相等待，引擎若退化成串行会超时暴露。
+		let release!: () => void;
+		const bothInFlight = new Promise<void>((resolve) => {
+			release = resolve;
+		});
 		const agentic: AgenticRunner = async () => {
 			inFlight += 1;
 			peak = Math.max(peak, inFlight);
-			await sleep(15);
+			if (inFlight >= 2) release();
+			await Promise.race([bothInFlight, sleep(500)]);
 			inFlight -= 1;
 			return { state: "pass", evidence: {} };
 		};
