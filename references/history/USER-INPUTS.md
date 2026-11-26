@@ -4909,7 +4909,7 @@ v4.1f现在在跑miniswe的贪心链吗？为什么才到spec5
 
 **[10:10] (会话 01a12f0d)**
 
-后续用opencode-go的订阅中的deepseek-v4.1-flash跑7个harness，key为oc_sk_4e209924e4b4_6AaPMsIm-i1-7YmLEzK08FT20YbhBHmS
+后续用opencode-go的订阅中的deepseek-v4.1-flash跑7个harness，key为oc_sk_[REDACTED]
 
 **[10:35] (会话 01a12f0d)**
 
@@ -5017,7 +5017,7 @@ extra information:我做这个是为了方便在会议上给别人展示我开�
 
 **[15:18] (会话 01a12f0d)**
 
-我又开了一个key oc_sk_f50a105a84bd_tkuJ2r-8FoRRkoT6ikBGC8mq0af16S72。部分可以转用这个来做负载均衡
+我又开了一个key oc_sk_[REDACTED]。部分可以转用这个来做负载均衡
 
 **[15:48] (会话 01a12f0d)**
 
